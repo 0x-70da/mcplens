@@ -27,14 +27,14 @@ Read this file and `PLAN.md` before doing anything. Rules are numbered so new on
 All commands go through `Taskfile.yml`. Raw equivalents in parentheses.
 
 - `task check` runs everything required before "done": `fmt:check`, `mod:check`, `generate:check`, `lint`, `vet`, `build`, `test`, `vuln`
-- `task fmt` / `task fmt:check` (`gofumpt`, `goimports`, `templ fmt`)
+- `task fmt` / `task fmt:check` (`gofumpt`, `goimports`)
 - `task lint` (`golangci-lint run`)
 - `task vet` (`go vet ./...`) and `task build` (`go build ./...`)
 - `task test` (`go test -race -shuffle=on -count=1 ./...`; Windows runs without `-race`)
 - `task cover`, `task bench`, `task fuzz`
 - `task vuln` (`govulncheck ./...`)
 - `task mod:check` (`go mod tidy -diff`, `go mod verify`)
-- `task generate` / `task generate:check` (templ, sqlc, Tailwind CSS; then `git diff --exit-code`)
+- `task generate` / `task generate:check` (sqlc; then `git diff --exit-code`)
 - `task e2e` (browser tests, build tag `e2e`)
 
 An MVP is **not done** until `task check` passes (plus `task e2e` when the dashboard is touched).
@@ -61,7 +61,7 @@ Follow the layout in `PLAN.md` section 5. Application code lives in `internal/`;
 5.1. Dependencies point inward (`depguard` enforces it): `cli` → `proxy`/`web` → `capture`/`store`/`detect`/`policy`. `jsonrpc`, `mcp`, `capture` never import `cli` or `web`.
 5.2. SQL lives only in `internal/store/queries/*.sql` (sqlc) with migrations in `internal/store/migrations/` (goose). No SQL strings elsewhere.
 5.3. Configuration goes only through the `config` package (flags > env `MCPLENS_*` > file > defaults). Document every setting. If an env var is required, add it to `.env.example`; the owner fills real values.
-5.4. **Generated code is committed** (templ, sqlc, built Tailwind CSS) so `go install` works without generators. Never hand-edit generated files; run `task generate`. CI fails on a dirty diff.
+5.4. **Generated code is committed** (sqlc output) so `go install` works without generators. Never hand-edit generated files; run `task generate`. CI fails on a dirty diff.
 5.5. Tools are pinned with `tool` directives in `go.mod`; do not require global installs.
 
 ## 6. Proxy correctness (critical)
@@ -81,7 +81,7 @@ Follow the layout in `PLAN.md` section 5. Application code lives in `internal/`;
 7.1. Captured traffic contains secrets and private data. It stays **local**: no telemetry and no network calls except the proxied traffic.
 7.2. Never store `Authorization`, `x-api-key`, cookies, or similar headers.
 7.3. DB and log files are created `0600`; data directories `0700`.
-7.4. Dashboard: bind `127.0.0.1` by default; validate the `Host` header (DNS-rebinding protection); per-run token and `SameSite=Strict` cookie; strict CSP (`default-src 'self'`); no CDN/external assets; escape all captured content (templ escapes by default, never bypass it); non-local bind requires explicit `--auth-token`.
+7.4. Dashboard: bind `127.0.0.1` by default; validate the `Host` header (DNS-rebinding protection); per-run token and `SameSite=Strict` cookie; strict CSP (`default-src 'self'`); no CDN/external assets; escape all captured content (html/template auto-escapes, never bypass it); non-local bind requires explicit `--auth-token`.
 7.5. Never log full payloads at `info`. Payload display/storage of sensitive content goes through the redaction layer once it exists.
 7.6. Never commit secrets (gitleaks runs in hooks and CI). Test fixtures use obviously fake keys.
 7.7. Run `govulncheck` before each release; keep dependencies updated (Dependabot).
@@ -102,8 +102,8 @@ Follow the layout in `PLAN.md` section 5. Application code lives in `internal/`;
 
 ## 9. Dashboard (`internal/web`)
 
-9.1. Server-rendered HTML with **templ** components, **htmx** (+ SSE extension) for interactivity, **Tailwind** built with the standalone CLI. No Node toolchain, no SPA framework, no client-side routing.
-9.2. Handlers stay thin: parse request → call a query/service → render a templ component. No business logic in templates.
+9.1. Server-rendered HTML with **html/template**, **htmx** (+ SSE extension) for interactivity, **hand-written CSS**. No Node toolchain, no SPA framework, no client-side routing. (Decision 2026-12-12, replacing templ+Tailwind.)
+9.2. Handlers stay thin: parse request → call a query/service → render a template. No business logic in templates.
 9.3. htmx is vendored at a pinned version and committed; no CDN. Keep custom JavaScript tiny and in `static/`.
 9.4. Live updates: the server polls new rows (`id > last`) and pushes HTML fragments over SSE.
 9.5. Semantic, accessible HTML; responsive; light/dark via `prefers-color-scheme`.

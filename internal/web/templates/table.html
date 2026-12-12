@@ -1,0 +1,6 @@
+{{define "eventTable"}}
+<table>
+<thead><tr><th>ID</th><th>Time</th><th>Server</th><th>Dir</th><th>Kind</th><th>Method</th><th>RPC ID</th><th>Latency</th><th>Size</th></tr></thead>
+<tbody id="rows">{{template "rows.html" .}}</tbody>
+</table>
+{{end}}

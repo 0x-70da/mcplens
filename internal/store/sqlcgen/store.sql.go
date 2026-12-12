@@ -69,6 +69,40 @@ func (q *Queries) GetEvent(ctx context.Context, id int64) (GetEventRow, error) {
 	return i, err
 }
 
+const getSession = `-- name: GetSession :one
+SELECT
+    sess.id, s.name AS server_name, sess.command, sess.started_at,
+    sess.ended_at, COUNT(e.id) AS event_count
+FROM sessions sess
+JOIN servers s ON s.id = sess.server_id
+LEFT JOIN events e ON e.session_id = sess.id
+WHERE sess.id = ?
+GROUP BY sess.id
+`
+
+type GetSessionRow struct {
+	ID         string
+	ServerName string
+	Command    string
+	StartedAt  string
+	EndedAt    sql.NullString
+	EventCount int64
+}
+
+func (q *Queries) GetSession(ctx context.Context, id string) (GetSessionRow, error) {
+	row := q.db.QueryRowContext(ctx, getSession, id)
+	var i GetSessionRow
+	err := row.Scan(
+		&i.ID,
+		&i.ServerName,
+		&i.Command,
+		&i.StartedAt,
+		&i.EndedAt,
+		&i.EventCount,
+	)
+	return i, err
+}
+
 const insertEvent = `-- name: InsertEvent :exec
 INSERT INTO events (
     session_id, time, direction, kind, method, rpc_id,
@@ -324,6 +358,129 @@ func (q *Queries) ListEventsAfter(ctx context.Context, arg ListEventsAfterParams
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventsPage = `-- name: ListEventsPage :many
+SELECT
+    e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
+    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+FROM events e
+JOIN sessions sess ON sess.id = e.session_id
+JOIN servers s ON s.id = sess.server_id
+WHERE (CAST(? AS INTEGER) = 0 OR e.id < CAST(? AS INTEGER))
+  AND (CAST(? AS TEXT) = '' OR s.name = CAST(? AS TEXT))
+  AND (CAST(? AS TEXT) = '' OR e.method = CAST(? AS TEXT))
+  AND (CAST(? AS TEXT) = '' OR e.session_id = CAST(? AS TEXT))
+  AND (CAST(? AS TEXT) = '' OR e.payload LIKE '%' || CAST(? AS TEXT) || '%'
+       OR e.method LIKE '%' || CAST(? AS TEXT) || '%')
+ORDER BY e.id DESC
+LIMIT ?
+`
+
+type ListEventsPageParams struct {
+	Column1  int64
+	Column2  int64
+	Column3  string
+	Column4  string
+	Column5  string
+	Column6  string
+	Column7  string
+	Column8  string
+	Column9  string
+	Column10 string
+	Column11 string
+	Limit    int64
+}
+
+type ListEventsPageRow struct {
+	ID         int64
+	SessionID  string
+	Time       string
+	Direction  string
+	Kind       string
+	Method     string
+	RpcID      sql.NullString
+	LatencyMs  sql.NullFloat64
+	SizeBytes  int64
+	Payload    string
+	Error      sql.NullString
+	ServerName string
+}
+
+func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) ([]ListEventsPageRow, error) {
+	rows, err := q.db.QueryContext(ctx, listEventsPage,
+		arg.Column1,
+		arg.Column2,
+		arg.Column3,
+		arg.Column4,
+		arg.Column5,
+		arg.Column6,
+		arg.Column7,
+		arg.Column8,
+		arg.Column9,
+		arg.Column10,
+		arg.Column11,
+		arg.Limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListEventsPageRow{}
+	for rows.Next() {
+		var i ListEventsPageRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.SessionID,
+			&i.Time,
+			&i.Direction,
+			&i.Kind,
+			&i.Method,
+			&i.RpcID,
+			&i.LatencyMs,
+			&i.SizeBytes,
+			&i.Payload,
+			&i.Error,
+			&i.ServerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listServers = `-- name: ListServers :many
+SELECT name FROM servers ORDER BY name
+`
+
+func (q *Queries) ListServers(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listServers)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		items = append(items, name)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
