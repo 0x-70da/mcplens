@@ -78,4 +78,5 @@ release:
     owner: 0x-70da
     name: mcplens
   draft: false
+  mode: replace
   prerelease: auto
