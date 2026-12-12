@@ -1,0 +1,28 @@
+name: Nightly
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  nightly:
+    name: Fuzz, vuln and e2e
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+          check-latest: true
+      - name: govulncheck
+        run: go tool task vuln
+      - name: Fuzz (short runs per target)
+        run: go tool task fuzz
+      - name: E2E
+        run: go tool task e2e
+      - name: Benchmarks
+        run: go tool task bench
