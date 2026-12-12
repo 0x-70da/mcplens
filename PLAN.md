@@ -268,12 +268,12 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 
 ### MVP 4 — HTTP MCP proxy and LLM API proxy
 **Goal:** cover remote MCP servers and the model calls themselves.
-- [ ] `mcplens proxy`: reverse proxy for Streamable HTTP (POST JSON or SSE response, GET SSE stream); preserve `Mcp-Session-Id` and `Mcp-Protocol-Version`; `FlushInterval = -1`; tee bodies **without buffering whole streams**
-- [ ] Tolerate newer protocol revisions (including the stateless 2026-07-28 revision): never reject unknown fields/methods
-- [ ] `mcplens llm`: OpenAI-compatible (`/v1/chat/completions`, `/v1/responses`) and Anthropic (`/v1/messages`) proxying with streaming pass-through; auth headers forwarded but **never stored** (always redact `Authorization`, `x-api-key`, cookies)
-- [ ] Incremental parsing of streamed responses to extract model, usage, stop reason
-- [ ] Client cancellation propagates upstream; configurable timeouts
-- [ ] Tests: `httptest` upstreams (JSON, SSE, slow, abrupt close), golden streams, `goleak`, `-race`
+- [x] `mcplens proxy`: reverse proxy for Streamable HTTP (POST JSON or SSE response, GET SSE stream); preserve `Mcp-Session-Id` and `Mcp-Protocol-Version`; `FlushInterval = -1`; tee bodies **without buffering whole streams**
+- [x] Tolerate newer protocol revisions (including the stateless 2026-07-28 revision): never reject unknown fields/methods
+- [x] `mcplens llm`: OpenAI-compatible (`/v1/chat/completions`, `/v1/responses`) and Anthropic (`/v1/messages`) proxying with streaming pass-through; auth headers forwarded but **never stored** (always redact `Authorization`, `x-api-key`, cookies)
+- [x] Incremental parsing of streamed responses to extract model, usage, stop reason
+- [x] Client cancellation propagates upstream; configurable timeouts
+- [x] Tests: `httptest` upstreams (JSON, SSE, slow, abrupt close), golden streams, `goleak`, `-race`
 
 **DoD:** point an agent's base URL at `mcplens llm` and a remote MCP URL at `mcplens proxy`; both stream correctly and appear in the dashboard.
 

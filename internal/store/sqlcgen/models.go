@@ -9,17 +9,21 @@ import (
 )
 
 type Event struct {
-	ID        int64
-	SessionID string
-	Time      string
-	Direction string
-	Kind      string
-	Method    string
-	RpcID     sql.NullString
-	LatencyMs sql.NullFloat64
-	SizeBytes int64
-	Payload   string
-	Error     sql.NullString
+	ID         int64
+	SessionID  string
+	Time       string
+	Direction  string
+	Kind       string
+	Method     string
+	RpcID      sql.NullString
+	LatencyMs  sql.NullFloat64
+	SizeBytes  int64
+	Payload    string
+	Error      sql.NullString
+	Provider   sql.NullString
+	Model      sql.NullString
+	StatusCode sql.NullInt64
+	UsageJson  sql.NullString
 }
 
 type Server struct {

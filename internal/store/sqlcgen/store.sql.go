@@ -27,7 +27,8 @@ func (q *Queries) EndSession(ctx context.Context, arg EndSessionParams) error {
 const getEvent = `-- name: GetEvent :one
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
-    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+    e.latency_ms, e.size_bytes, e.payload, e.error, e.provider, e.model,
+    e.status_code, e.usage_json, s.name AS server_name
 FROM events e
 JOIN sessions sess ON sess.id = e.session_id
 JOIN servers s ON s.id = sess.server_id
@@ -46,6 +47,10 @@ type GetEventRow struct {
 	SizeBytes  int64
 	Payload    string
 	Error      sql.NullString
+	Provider   sql.NullString
+	Model      sql.NullString
+	StatusCode sql.NullInt64
+	UsageJson  sql.NullString
 	ServerName string
 }
 
@@ -64,6 +69,10 @@ func (q *Queries) GetEvent(ctx context.Context, id int64) (GetEventRow, error) {
 		&i.SizeBytes,
 		&i.Payload,
 		&i.Error,
+		&i.Provider,
+		&i.Model,
+		&i.StatusCode,
+		&i.UsageJson,
 		&i.ServerName,
 	)
 	return i, err
@@ -106,21 +115,26 @@ func (q *Queries) GetSession(ctx context.Context, id string) (GetSessionRow, err
 const insertEvent = `-- name: InsertEvent :exec
 INSERT INTO events (
     session_id, time, direction, kind, method, rpc_id,
-    latency_ms, size_bytes, payload, error
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    latency_ms, size_bytes, payload, error,
+    provider, model, status_code, usage_json
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertEventParams struct {
-	SessionID string
-	Time      string
-	Direction string
-	Kind      string
-	Method    string
-	RpcID     sql.NullString
-	LatencyMs sql.NullFloat64
-	SizeBytes int64
-	Payload   string
-	Error     sql.NullString
+	SessionID  string
+	Time       string
+	Direction  string
+	Kind       string
+	Method     string
+	RpcID      sql.NullString
+	LatencyMs  sql.NullFloat64
+	SizeBytes  int64
+	Payload    string
+	Error      sql.NullString
+	Provider   sql.NullString
+	Model      sql.NullString
+	StatusCode sql.NullInt64
+	UsageJson  sql.NullString
 }
 
 func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error {
@@ -135,6 +149,10 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 		arg.SizeBytes,
 		arg.Payload,
 		arg.Error,
+		arg.Provider,
+		arg.Model,
+		arg.StatusCode,
+		arg.UsageJson,
 	)
 	return err
 }
@@ -199,7 +217,8 @@ func (q *Queries) LatenciesSince(ctx context.Context, arg LatenciesSinceParams) 
 const listEvents = `-- name: ListEvents :many
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
-    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+    e.latency_ms, e.size_bytes, e.payload, e.error, e.provider, e.model,
+    e.status_code, e.usage_json, s.name AS server_name
 FROM events e
 JOIN sessions sess ON sess.id = e.session_id
 JOIN servers s ON s.id = sess.server_id
@@ -234,6 +253,10 @@ type ListEventsRow struct {
 	SizeBytes  int64
 	Payload    string
 	Error      sql.NullString
+	Provider   sql.NullString
+	Model      sql.NullString
+	StatusCode sql.NullInt64
+	UsageJson  sql.NullString
 	ServerName string
 }
 
@@ -267,6 +290,10 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]ListE
 			&i.SizeBytes,
 			&i.Payload,
 			&i.Error,
+			&i.Provider,
+			&i.Model,
+			&i.StatusCode,
+			&i.UsageJson,
 			&i.ServerName,
 		); err != nil {
 			return nil, err
@@ -285,7 +312,8 @@ func (q *Queries) ListEvents(ctx context.Context, arg ListEventsParams) ([]ListE
 const listEventsAfter = `-- name: ListEventsAfter :many
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
-    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+    e.latency_ms, e.size_bytes, e.payload, e.error, e.provider, e.model,
+    e.status_code, e.usage_json, s.name AS server_name
 FROM events e
 JOIN sessions sess ON sess.id = e.session_id
 JOIN servers s ON s.id = sess.server_id
@@ -320,6 +348,10 @@ type ListEventsAfterRow struct {
 	SizeBytes  int64
 	Payload    string
 	Error      sql.NullString
+	Provider   sql.NullString
+	Model      sql.NullString
+	StatusCode sql.NullInt64
+	UsageJson  sql.NullString
 	ServerName string
 }
 
@@ -353,6 +385,10 @@ func (q *Queries) ListEventsAfter(ctx context.Context, arg ListEventsAfterParams
 			&i.SizeBytes,
 			&i.Payload,
 			&i.Error,
+			&i.Provider,
+			&i.Model,
+			&i.StatusCode,
+			&i.UsageJson,
 			&i.ServerName,
 		); err != nil {
 			return nil, err
@@ -371,7 +407,8 @@ func (q *Queries) ListEventsAfter(ctx context.Context, arg ListEventsAfterParams
 const listEventsPage = `-- name: ListEventsPage :many
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
-    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+    e.latency_ms, e.size_bytes, e.payload, e.error, e.provider, e.model,
+    e.status_code, e.usage_json, s.name AS server_name
 FROM events e
 JOIN sessions sess ON sess.id = e.session_id
 JOIN servers s ON s.id = sess.server_id
@@ -412,6 +449,10 @@ type ListEventsPageRow struct {
 	SizeBytes  int64
 	Payload    string
 	Error      sql.NullString
+	Provider   sql.NullString
+	Model      sql.NullString
+	StatusCode sql.NullInt64
+	UsageJson  sql.NullString
 	ServerName string
 }
 
@@ -449,6 +490,10 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.SizeBytes,
 			&i.Payload,
 			&i.Error,
+			&i.Provider,
+			&i.Model,
+			&i.StatusCode,
+			&i.UsageJson,
 			&i.ServerName,
 		); err != nil {
 			return nil, err

@@ -17,7 +17,7 @@ import (
 // version is the release version of this build, bumped once per MVP:
 // MVP n ships as v0.n.0 and the final MVP (8) as v1.0.0. Release builds may
 // override it via ldflags; `go install` pseudo-versions are never shown.
-const version = "v0.3.1"
+const version = "v0.4.0"
 
 // BuildInfo carries version metadata injected via ldflags at release time.
 // Empty fields are filled from runtime/debug.ReadBuildInfo when available.
@@ -106,6 +106,8 @@ secret-leak detection and policy control. Captured traffic stays local.`,
 	root.AddCommand(newStatsCmd(ctx, a))
 	root.AddCommand(newPurgeCmd(ctx, a))
 	root.AddCommand(newUICmd(ctx, a))
+	root.AddCommand(newProxyCmd(ctx, a))
+	root.AddCommand(newLLMCmd(ctx, a))
 	return root, a
 }
 

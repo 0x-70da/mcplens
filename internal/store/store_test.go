@@ -187,8 +187,14 @@ func TestMigrationDownUp(t *testing.T) {
 	// Open already registered and cleared. Re-register from the package dir.
 	goose.SetBaseFS(os.DirFS("migrations"))
 	defer goose.SetBaseFS(nil)
-	if err := goose.DownContext(ctx, st.DB(), "."); err != nil {
-		t.Fatalf("down: %v", err)
+	for {
+		version, err := goose.GetDBVersionContext(ctx, st.DB())
+		if err != nil || version == 0 {
+			break
+		}
+		if err := goose.DownContext(ctx, st.DB(), "."); err != nil {
+			t.Fatalf("down: %v", err)
+		}
 	}
 	if _, err := st.ListSessions(ctx, 1); err == nil {
 		t.Fatal("sessions table should be gone after down")

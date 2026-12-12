@@ -46,7 +46,8 @@ type StoredEvent struct {
 
 func rowToEvent(id int64, sessionID, ts, direction, kind, method string,
 	rpcID sql.NullString, latency sql.NullFloat64, size int64,
-	payload string, errText sql.NullString, serverName string,
+	payload string, errText, provider, model sql.NullString,
+	statusCode sql.NullInt64, usage sql.NullString, serverName string,
 ) StoredEvent {
 	parsed, _ := time.Parse(timeFormat, ts)
 	ev := StoredEvent{ServerName: serverName}
@@ -68,6 +69,12 @@ func rowToEvent(id int64, sessionID, ts, direction, kind, method string,
 	if errText.Valid {
 		ev.Error = json.RawMessage(errText.String)
 	}
+	ev.Provider = provider.String
+	ev.Model = model.String
+	ev.StatusCode = int(statusCode.Int64)
+	if usage.Valid {
+		ev.Usage = json.RawMessage(usage.String)
+	}
 	return ev
 }
 
@@ -86,7 +93,8 @@ func (s *Store) ListEvents(ctx context.Context, f EventFilter) ([]StoredEvent, e
 	events := make([]StoredEvent, 0, len(rows))
 	for _, r := range rows {
 		events = append(events, rowToEvent(r.ID, r.SessionID, r.Time, r.Direction,
-			r.Kind, r.Method, r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error, r.ServerName))
+			r.Kind, r.Method, r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error,
+			r.Provider, r.Model, r.StatusCode, r.UsageJson, r.ServerName))
 	}
 	return events, nil
 }
@@ -107,7 +115,8 @@ func (s *Store) ListEventsAfter(ctx context.Context, f EventFilter) ([]StoredEve
 	events := make([]StoredEvent, 0, len(rows))
 	for _, r := range rows {
 		events = append(events, rowToEvent(r.ID, r.SessionID, r.Time, r.Direction,
-			r.Kind, r.Method, r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error, r.ServerName))
+			r.Kind, r.Method, r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error,
+			r.Provider, r.Model, r.StatusCode, r.UsageJson, r.ServerName))
 	}
 	return events, nil
 }
@@ -122,7 +131,8 @@ func (s *Store) GetEvent(ctx context.Context, id int64) (StoredEvent, error) {
 		return StoredEvent{}, fmt.Errorf("get event: %w", err)
 	}
 	return rowToEvent(r.ID, r.SessionID, r.Time, r.Direction, r.Kind, r.Method,
-		r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error, r.ServerName), nil
+		r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error,
+		r.Provider, r.Model, r.StatusCode, r.UsageJson, r.ServerName), nil
 }
 
 // MaxEventID returns the largest event id, or 0 when empty.
@@ -287,7 +297,8 @@ func (s *Store) ListEventsPage(ctx context.Context, f PageFilter) ([]StoredEvent
 	events := make([]StoredEvent, 0, len(rows))
 	for _, r := range rows {
 		events = append(events, rowToEvent(r.ID, r.SessionID, r.Time, r.Direction,
-			r.Kind, r.Method, r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error, r.ServerName))
+			r.Kind, r.Method, r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error,
+			r.Provider, r.Model, r.StatusCode, r.UsageJson, r.ServerName))
 	}
 	return events, nil
 }

@@ -16,13 +16,15 @@ UPDATE sessions SET ended_at = ? WHERE id = ?;
 -- name: InsertEvent :exec
 INSERT INTO events (
     session_id, time, direction, kind, method, rpc_id,
-    latency_ms, size_bytes, payload, error
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+    latency_ms, size_bytes, payload, error,
+    provider, model, status_code, usage_json
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: ListEvents :many
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
-    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+    e.latency_ms, e.size_bytes, e.payload, e.error, e.provider, e.model,
+    e.status_code, e.usage_json, s.name AS server_name
 FROM events e
 JOIN sessions sess ON sess.id = e.session_id
 JOIN servers s ON s.id = sess.server_id
@@ -36,7 +38,8 @@ LIMIT ?;
 -- name: ListEventsAfter :many
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
-    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+    e.latency_ms, e.size_bytes, e.payload, e.error, e.provider, e.model,
+    e.status_code, e.usage_json, s.name AS server_name
 FROM events e
 JOIN sessions sess ON sess.id = e.session_id
 JOIN servers s ON s.id = sess.server_id
@@ -50,7 +53,8 @@ LIMIT ?;
 -- name: GetEvent :one
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
-    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+    e.latency_ms, e.size_bytes, e.payload, e.error, e.provider, e.model,
+    e.status_code, e.usage_json, s.name AS server_name
 FROM events e
 JOIN sessions sess ON sess.id = e.session_id
 JOIN servers s ON s.id = sess.server_id
@@ -98,7 +102,8 @@ WHERE started_at < ?
 -- name: ListEventsPage :many
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
-    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+    e.latency_ms, e.size_bytes, e.payload, e.error, e.provider, e.model,
+    e.status_code, e.usage_json, s.name AS server_name
 FROM events e
 JOIN sessions sess ON sess.id = e.session_id
 JOIN servers s ON s.id = sess.server_id
