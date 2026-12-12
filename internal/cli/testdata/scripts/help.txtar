@@ -1,0 +1,7 @@
+exec mcplens --help
+stdout 'local-first MCP gateway'
+stdout 'version'
+stdout '--log-level'
+
+exec mcplens
+stdout 'Usage:'

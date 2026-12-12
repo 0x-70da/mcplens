@@ -1,0 +1,25 @@
+# Binaries
+/mcplens
+/mcplens.exe
+/mcplens-smoke
+*.test
+*.out
+
+# Coverage
+coverage.out
+coverage.html
+
+# Local data and config (captured traffic must never be committed)
+*.db
+*.db-shm
+*.db-wal
+*.jsonl
+.env
+
+# Release artifacts
+dist/
+
+# Editor / OS
+.idea/
+.vscode/
+.DS_Store

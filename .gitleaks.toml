@@ -1,0 +1,11 @@
+title = "mcplens gitleaks config"
+
+[extend]
+useDefault = true
+
+# Vendored agent skills contain obviously fake example keys in their
+# documentation (e.g. golang-security/references/secrets.md). They are
+# third-party content pinned in skills-lock.json, not real credentials.
+[[allowlists]]
+description = "vendored agent skills example keys"
+paths = ['''^\.agents/skills/''']

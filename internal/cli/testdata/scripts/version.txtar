@@ -1,0 +1,6 @@
+exec mcplens version
+stdout '^mcplens v0\.0\.0-test \(commit abc123, built 2026-12-12\)$'
+! stderr .
+
+exec mcplens --version
+stdout '^mcplens v0\.0\.0-test$'

@@ -1,0 +1,120 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - copyloopvar
+    - depguard
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - gocritic
+    - gosec
+    - intrange
+    - misspell
+    - modernize
+    - nilerr
+    - noctx
+    - perfsprint
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - tparallel
+    - unconvert
+    - unparam
+    - usestdlibvars
+  settings:
+    depguard:
+      rules:
+        # Dependencies point inward (PLAN.md section 5):
+        # cli -> proxy/web -> capture/store/detect/policy.
+        # jsonrpc, mcp and capture never import cli or web.
+        core-no-cli-web:
+          list-mode: original
+          files:
+            - "**/internal/jsonrpc/**"
+            - "**/internal/mcp/**"
+            - "**/internal/capture/**"
+          deny:
+            - pkg: github.com/0x-70da/mcplens/internal/cli
+              desc: core packages must not import cli
+            - pkg: github.com/0x-70da/mcplens/internal/web
+              desc: core packages must not import web
+        store-no-cli-web-proxy:
+          list-mode: original
+          files:
+            - "**/internal/store/**"
+            - "**/internal/detect/**"
+            - "**/internal/policy/**"
+          deny:
+            - pkg: github.com/0x-70da/mcplens/internal/cli
+              desc: lower layers must not import cli
+            - pkg: github.com/0x-70da/mcplens/internal/web
+              desc: lower layers must not import web
+            - pkg: github.com/0x-70da/mcplens/internal/proxy
+              desc: lower layers must not import proxy
+    forbidigo:
+      forbid:
+        - pattern: '^fmt\.Print.*$'
+          msg: use log/slog, or deliberate CLI output via cmd.OutOrStdout()
+        - pattern: '^log\.Print.*$'
+          msg: use log/slog
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: unused-parameter
+        - name: error-return
+        - name: error-strings
+        - name: error-naming
+        - name: indent-error-flow
+        - name: range
+        - name: receiver-naming
+        - name: time-naming
+        - name: unexported-return
+        - name: blank-imports
+        - name: context-as-argument
+        - name: context-keys-type
+        - name: dot-imports
+        - name: var-naming
+        - name: var-declaration
+        - name: empty-block
+        - name: superfluous-else
+        - name: unreachable-code
+        - name: redefines-builtin-id
+  exclusions:
+    generated: lax
+    presets:
+      - comments
+      - common-false-positives
+    paths:
+      - .agents
+    rules:
+      # Deliberate CLI output code may print.
+      - path: 'cmd/.*\.go'
+        linters:
+          - forbidigo
+      - path: 'internal/cli/.*\.go'
+        linters:
+          - forbidigo
+      # The fake MCP server writes diagnostics to stderr by design.
+      - path: 'internal/testutil/.*\.go'
+        linters:
+          - forbidigo
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/0x-70da/mcplens
+  exclusions:
+    paths:
+      - .agents
