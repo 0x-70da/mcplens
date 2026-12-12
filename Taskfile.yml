@@ -138,8 +138,13 @@ tasks:
         fi
       - |
         if [ -n "$(find internal/store/queries -name '*.sql' -print -quit 2>/dev/null)" ]; then
-          go run github.com/sqlc-dev/sqlc/cmd/sqlc@{{.SQLC_VERSION}} generate
-          go run github.com/sqlc-dev/sqlc/cmd/sqlc@{{.SQLC_VERSION}} vet
+          if command -v sqlc >/dev/null 2>&1; then
+            sqlc generate
+            sqlc vet
+          else
+            go run github.com/sqlc-dev/sqlc/cmd/sqlc@{{.SQLC_VERSION}} generate
+            go run github.com/sqlc-dev/sqlc/cmd/sqlc@{{.SQLC_VERSION}} vet
+          fi
         fi
 
   generate:check:

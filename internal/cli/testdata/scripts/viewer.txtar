@@ -1,0 +1,28 @@
+# wrap records into the shared SQLite history; viewer commands read it back.
+exec mcplens --data-dir $WORK/data wrap --name version-test -- mcplens version
+stdout '^mcplens v0\.0\.0-test'
+
+exec mcplens --data-dir $WORK/data logs
+stdout 'version-test'
+stdout 'unknown'
+
+exec mcplens --data-dir $WORK/data logs --server nope
+! stdout 'version-test'
+
+exec mcplens --data-dir $WORK/data sessions
+stdout 'version-test'
+stdout '1 events'
+
+exec mcplens --data-dir $WORK/data show 1
+stdout 'payload:'
+
+exec mcplens --data-dir $WORK/data stats
+stdout 'total: 0 calls'
+
+# purge needs confirmation, then deletes.
+exec mcplens --data-dir $WORK/data purge --older-than 0d
+stdout 'Re-run with --yes'
+exec mcplens --data-dir $WORK/data purge --older-than 0d --yes
+stdout 'purged 1 events'
+exec mcplens --data-dir $WORK/data logs
+! stdout 'version-test'

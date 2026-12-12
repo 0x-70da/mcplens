@@ -245,16 +245,16 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 
 ### MVP 2 — Storage and terminal viewer
 **Goal:** persistent history shared across processes, and a useful CLI.
-- [ ] SQLite store (WAL, `busy_timeout`, file perms `0600`), goose migrations, sqlc queries; tables `sessions`, `events`, `servers`
-- [ ] Batch inserts from the capture pipeline; resilient to `SQLITE_BUSY` (retry/backoff, then drop+count)
-- [ ] `mcplens logs [--follow] [--server] [--method] [--since]`, `sessions`, `show <event-id>`
-- [ ] `mcplens stats --since` (calls per tool, p50/p95 latency, error rate)
-- [ ] Retention setting and `mcplens purge`
-- [ ] Tests: store integration on temp DBs, **many concurrent writer processes**, migration up/down, `sqlc vet`
+- [x] SQLite store (WAL, `busy_timeout`, file perms `0600`), goose migrations, sqlc queries; tables `sessions`, `events`, `servers`
+- [x] Batch inserts from the capture pipeline; resilient to `SQLITE_BUSY` (retry/backoff, then drop+count)
+- [x] `mcplens logs [--follow] [--server] [--method] [--since]`, `sessions`, `show <event-id>`
+- [x] `mcplens stats --since` (calls per tool, p50/p95 latency, error rate)
+- [x] Retention setting and `mcplens purge`
+- [x] Tests: store integration on temp DBs, **many concurrent writer processes**, migration up/down, `sqlc vet`
 
 **DoD:** wrap two servers at once, use them, query combined history from the CLI; data survives restarts.
 
-### MVP 3 — Dashboard and first release (v0.1)
+### MVP 3 — Dashboard and first release (v0.3.0)
 **Goal:** see everything in a browser, and ship a first installable release.
 - [ ] `internal/web`: `net/http` handlers returning HTML (templ components), htmx for filters/pagination, htmx SSE extension for live rows; Tailwind built with the standalone CLI (no Node); htmx vendored and pinned; everything embedded with `go:embed`
 - [ ] Pages: live timeline, session detail, event detail (request/response side by side, pretty-printed collapsible JSON, copy button), filters, search
@@ -307,7 +307,7 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 
 **DoD:** a denied tool call is blocked and visible in the dashboard; a changed tool description triggers an alert.
 
-### MVP 8 — Packaging, onboarding, docs (v1.0)
+### MVP 8 — Packaging, onboarding, docs (v1.0.0)
 - [ ] `mcplens init`: detect Claude Desktop / Cursor / VS Code / Claude Code configs, show a diff, back up, wrap selected servers; `init --undo`
 - [ ] Extend release pipeline: Homebrew tap, Scoop bucket, Docker image (ghcr.io, distroless), `npm/` shim, install script
 - [ ] Docs (`docs/`, optionally a Hugo site on GitHub Pages): quickstart, modes, policy reference, security model, FAQ; README with architecture diagram and demo GIF

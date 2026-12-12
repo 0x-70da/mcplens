@@ -10,9 +10,11 @@ in a local dashboard, warns about leaks, and can enforce rules.
 Captured traffic contains secrets and private data, so it **stays local**:
 no telemetry, and no network calls except the proxied traffic itself.
 
-> Status: **MVP 1 (stdio wrapper)** — `mcplens wrap` records stdio MCP
-> traffic to a JSONL capture file. Storage/viewer arrive in MVP 2; see
-> [PLAN.md](PLAN.md) for the full roadmap.
+> Status: **MVP 2 (storage and terminal viewer)** — `mcplens wrap` records
+> stdio MCP traffic into a shared local SQLite history; `logs`, `sessions`,
+> `show`, `stats` and `purge` query it. Dashboard arrives in MVP 3; see
+> [PLAN.md](PLAN.md) for the full roadmap. Versions follow the MVP number:
+> MVP n is `v0.n.0`, the final MVP 8 is `v1.0.0`.
 
 ## Usage: wrap a stdio MCP server
 
@@ -33,22 +35,35 @@ For example, in a Claude Desktop / Cursor style config:
 
 `wrap` forwards newline-delimited JSON-RPC byte-faithfully (stdout carries
 only protocol bytes; logs go to stderr) and records every message —
-direction, kind, method, RPC id, latency, size and raw payload — to
-`<data-dir>/sessions/<session-id>.jsonl` (override with `--out`). Capture
+direction, kind, method, RPC id, latency, size and raw payload — to the
+shared SQLite history at `<data-dir>/mcplens.db` (WAL, `0600`; `--out file`
+writes JSONL instead). Capture
 is asynchronous through a bounded pipeline: storage failures or a full
 pipeline drop log events, never stall traffic. `--shutdown-timeout`
 (default `5s`) bounds how long wrap waits for the server to exit after
 stdin closes before killing its process group; the server's exit code is
 propagated.
 
+## Inspect the history
+
+```bash
+mcplens logs [--follow] [--server name] [--method tools/call] [--since 24h] [--json]
+mcplens sessions                  # wrapped runs with event counts
+mcplens show <event-id>           # one event with its full payload
+mcplens stats --since 24h         # calls per method, error rate, p50/p95 latency
+mcplens purge --older-than 30d    # delete old events (asks, or --yes)
+```
+
+Set `retention_days` in the config (or `MCPLENS_RETENTION_DAYS`) to purge
+old events automatically on wrap startup; `0` (default) keeps everything.
+
 ## Planned usage
 
 ```bash
 mcplens init                      # find Claude Desktop/Cursor/VS Code configs, offer to wrap servers
-mcplens wrap -- npx some-mcp-server
 mcplens ui                        # open the local dashboard (http://127.0.0.1:7777)
-mcplens logs --follow             # terminal tail
-mcplens stats --since 24h         # cost, calls, slowest tools, findings
+mcplens proxy --upstream https://mcp.example.com/mcp   # remote MCP servers
+mcplens llm                       # LLM API proxy via base-URL override
 mcplens policy check policy.yaml  # validate rules
 ```
 
