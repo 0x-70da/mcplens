@@ -185,9 +185,9 @@ tasks:
     cmds:
       - |
         if command -v gitleaks >/dev/null 2>&1; then
-          gitleaks detect --redact --no-banner .
+          gitleaks dir --redact --no-banner .
         else
-          go run github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_VERSION}} detect --redact --no-banner .
+          go run github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_VERSION}} dir --redact --no-banner .
         fi
 
   workflows:check:

@@ -29,6 +29,18 @@ func TestCLI(t *testing.T) {
 	testscript.Run(t, testscript.Params{
 		Dir:                 "testdata/scripts",
 		RequireExplicitExec: true,
+		Setup: func(env *testscript.Env) error {
+			// Isolate config/data/cache dirs inside the work dir on every OS:
+			// testscript does not pass AppData/LOCALAPPDATA on Windows, and
+			// scripts must never read the developer's real config.
+			env.Setenv("HOME", env.WorkDir)
+			env.Setenv("XDG_CONFIG_HOME", env.WorkDir)
+			env.Setenv("XDG_DATA_HOME", env.WorkDir)
+			env.Setenv("XDG_CACHE_HOME", env.WorkDir)
+			env.Setenv("AppData", env.WorkDir)
+			env.Setenv("LOCALAPPDATA", env.WorkDir)
+			return nil
+		},
 	})
 }
 
