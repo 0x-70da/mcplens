@@ -32,15 +32,11 @@ tasks:
       - task: vuln
 
   fmt:
-    desc: Format Go and templ files (gofumpt, goimports, templ fmt)
+    desc: Format Go files (gofumpt, goimports)
     cmds:
       # .agents/skills is vendored third-party content; never reformat it.
       - go tool gofumpt -w cmd internal
       - go tool goimports -w -local github.com/0x-70da/mcplens cmd internal
-      - |
-        if [ -n "$(find . -name '*.templ' -not -path './.agents/*' -print -quit)" ]; then
-          go tool templ fmt .
-        fi
 
   fmt:check:
     desc: Fail if any file is not formatted
@@ -51,10 +47,6 @@ tasks:
           echo "unformatted files (run 'task fmt'):"
           echo "$unformatted"
           exit 1
-        fi
-      - |
-        if [ -n "$(find . -name '*.templ' -not -path './.agents/*' -print -quit)" ]; then
-          go tool templ fmt --fail .
         fi
 
   lint:
@@ -130,12 +122,8 @@ tasks:
       - go mod verify
 
   generate:
-    desc: Regenerate templ and sqlc output (no-op until sources exist)
+    desc: Regenerate sqlc output
     cmds:
-      - |
-        if [ -n "$(find . -name '*.templ' -not -path './.agents/*' -print -quit)" ]; then
-          go tool templ generate
-        fi
       - |
         if [ -n "$(find internal/store/queries -name '*.sql' -print -quit 2>/dev/null)" ]; then
           if command -v sqlc >/dev/null 2>&1; then
@@ -166,13 +154,13 @@ tasks:
         fi
 
   e2e:
-    desc: Browser end-to-end tests (build tag e2e; dashboard arrives in MVP 3)
+    desc: Browser end-to-end tests (build tag e2e; needs playwright chromium)
     cmds:
       - |
         if [ -n "$(grep -rl 'go:build e2e' internal cmd 2>/dev/null || true)" ]; then
           go test -tags e2e -count=1 ./...
         else
-          echo "no e2e tests yet (dashboard arrives in MVP 3)"
+          echo "no e2e tests yet"
         fi
 
   hooks:install:

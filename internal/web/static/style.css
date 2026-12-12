@@ -1,0 +1,56 @@
+:root {
+  --bg: #ffffff; --fg: #1a1d21; --muted: #5c6670; --border: #d9dee3;
+  --accent: #2563eb; --row-hover: #f3f6fa; --code-bg: #f6f8fa;
+  --c2s: #2563eb; --s2c: #059669;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1216; --fg: #e6eaef; --muted: #94a3b1; --border: #2a323b;
+    --accent: #60a5fa; --row-hover: #171d24; --code-bg: #161c22;
+    --c2s: #60a5fa; --s2c: #34d399;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header {
+  display: flex; align-items: center; gap: 2rem; padding: .75rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+}
+.brand { font-weight: 700; font-size: 1.15rem; color: var(--fg); text-decoration: none; }
+nav a { margin-right: 1rem; color: var(--muted); text-decoration: none; }
+nav a:hover { color: var(--accent); }
+main { padding: 1.25rem; max-width: 1200px; margin: 0 auto; }
+footer { padding: 1rem 1.25rem; color: var(--muted); font-size: .85rem; }
+h1 { font-size: 1.35rem; margin: 0 0 1rem; }
+form { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-bottom: 1rem; }
+label { display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; color: var(--muted); }
+input, select, button {
+  font: inherit; padding: .4rem .6rem; border: 1px solid var(--border);
+  border-radius: 6px; background: var(--bg); color: var(--fg);
+}
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); color: var(--accent); }
+table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+th, td { text-align: left; padding: .45rem .6rem; border-bottom: 1px solid var(--border); }
+th { color: var(--muted); font-weight: 600; }
+tbody tr:hover { background: var(--row-hover); }
+a { color: var(--accent); }
+.nowrap { white-space: nowrap; }
+.method { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88em; }
+.dir { font-weight: 600; }
+.dir.c2s { color: var(--c2s); }
+.dir.s2c { color: var(--s2c); }
+pre {
+  background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem; overflow-x: auto; font-size: .88rem;
+}
+details { margin: 1rem 0; }
+summary { cursor: pointer; font-weight: 600; margin-bottom: .5rem; }
+@media (max-width: 720px) {
+  main { padding: .75rem; }
+  table { font-size: .82rem; }
+  th:nth-child(2), td:nth-child(2) { display: none; }
+}

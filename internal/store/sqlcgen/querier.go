@@ -12,11 +12,14 @@ import (
 type Querier interface {
 	EndSession(ctx context.Context, arg EndSessionParams) error
 	GetEvent(ctx context.Context, id int64) (GetEventRow, error)
+	GetSession(ctx context.Context, id string) (GetSessionRow, error)
 	InsertEvent(ctx context.Context, arg InsertEventParams) error
 	InsertSession(ctx context.Context, arg InsertSessionParams) error
 	LatenciesSince(ctx context.Context, arg LatenciesSinceParams) ([]sql.NullFloat64, error)
 	ListEvents(ctx context.Context, arg ListEventsParams) ([]ListEventsRow, error)
 	ListEventsAfter(ctx context.Context, arg ListEventsAfterParams) ([]ListEventsAfterRow, error)
+	ListEventsPage(ctx context.Context, arg ListEventsPageParams) ([]ListEventsPageRow, error)
+	ListServers(ctx context.Context) ([]string, error)
 	ListSessions(ctx context.Context, limit int64) ([]ListSessionsRow, error)
 	MaxEventID(ctx context.Context) (interface{}, error)
 	PurgeEventsBefore(ctx context.Context, time string) (int64, error)

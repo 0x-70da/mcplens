@@ -10,9 +10,10 @@ in a local dashboard, warns about leaks, and can enforce rules.
 Captured traffic contains secrets and private data, so it **stays local**:
 no telemetry, and no network calls except the proxied traffic itself.
 
-> Status: **MVP 2 (storage and terminal viewer)** — `mcplens wrap` records
-> stdio MCP traffic into a shared local SQLite history; `logs`, `sessions`,
-> `show`, `stats` and `purge` query it. Dashboard arrives in MVP 3; see
+> Status: **MVP 3 (dashboard and first release)** — `mcplens wrap` records
+> stdio MCP traffic into a shared local SQLite history; `mcplens ui` opens
+> the live dashboard, and `logs`, `sessions`, `show`, `stats` and `purge`
+> query it from the terminal. See
 > [PLAN.md](PLAN.md) for the full roadmap. Versions follow the MVP number:
 > MVP n is `v0.n.0`, the final MVP 8 is `v1.0.0`.
 
@@ -57,11 +58,21 @@ mcplens purge --older-than 30d    # delete old events (asks, or --yes)
 Set `retention_days` in the config (or `MCPLENS_RETENTION_DAYS`) to purge
 old events automatically on wrap startup; `0` (default) keeps everything.
 
+## Dashboard
+
+```bash
+mcplens ui                        # http://127.0.0.1:7777, opens your browser
+mcplens ui --port 8080 --no-open  # custom port, print the tokenized URL only
+```
+
+Live timeline (SSE), session and event detail, filters and search, stats.
+Localhost-only by default with a per-run token cookie, Host validation and
+strict CSP; a non-loopback `--addr` requires an explicit `--auth-token`.
+
 ## Planned usage
 
 ```bash
 mcplens init                      # find Claude Desktop/Cursor/VS Code configs, offer to wrap servers
-mcplens ui                        # open the local dashboard (http://127.0.0.1:7777)
 mcplens proxy --upstream https://mcp.example.com/mcp   # remote MCP servers
 mcplens llm                       # LLM API proxy via base-URL override
 mcplens policy check policy.yaml  # validate rules
@@ -71,9 +82,12 @@ Three ways to put it in the path of traffic: a **stdio wrapper** for local MCP
 servers, an **HTTP reverse proxy** for remote MCP servers, and an **LLM API
 proxy** via base-URL override. No TLS interception.
 
-## Install (development)
+## Install
 
-Requires Go 1.26 or newer (the latest two Go releases are supported).
+Download a binary for your OS from the
+[GitHub Releases](https://github.com/0x-70da/mcplens/releases) page
+(checksums, SBOMs and a cosign signature of the checksum file are attached),
+or build from source with Go 1.26 or newer:
 
 ```bash
 go install github.com/0x-70da/mcplens/cmd/mcplens@latest

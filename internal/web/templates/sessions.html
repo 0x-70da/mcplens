@@ -1,0 +1,16 @@
+{{template "head" .}}
+<h1>Sessions</h1>
+<table>
+<thead><tr><th>Session</th><th>Server</th><th>Started</th><th>Ended</th><th>Events</th><th>Command</th></tr></thead>
+<tbody>
+{{range .Sessions}}<tr>
+  <td><a href="/sessions/{{.ID}}">{{.ID}}</a></td>
+  <td>{{.ServerName}}</td>
+  <td class="nowrap">{{timeFmt .StartedAt}}</td>
+  <td class="nowrap">{{if .EndedAt}}{{timeFmt .EndedAt}}{{else}}running{{end}}</td>
+  <td>{{.EventCount}}</td>
+  <td class="method">{{.Command}}</td>
+</tr>{{end}}
+</tbody>
+</table>
+{{template "foot" .}}

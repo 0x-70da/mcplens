@@ -1,0 +1,27 @@
+{{define "head"}}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}} · mcplens</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/htmx.min.js" defer></script>
+<script src="/static/htmx-ext-sse.js" defer></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/">mcplens</a>
+  <nav>
+    <a href="/">Timeline</a>
+    <a href="/sessions">Sessions</a>
+    <a href="/stats">Stats</a>
+  </nav>
+</header>
+<main>
+{{end}}
+{{define "foot"}}</main>
+<footer>Local only · captured traffic never leaves this machine</footer>
+</body>
+</html>
+{{end}}

@@ -1,0 +1,11 @@
+<tr>
+  <td><a href="/events/{{.ID}}">#{{.ID}}</a></td>
+  <td class="nowrap">{{timeFmt .Time}}</td>
+  <td>{{.ServerName}}</td>
+  <td><span class="dir {{.Direction}}">{{.Direction}}</span></td>
+  <td>{{.Kind}}</td>
+  <td class="method">{{if .Method}}{{.Method}}{{else}}-{{end}}</td>
+  <td>{{rpcID .}}</td>
+  <td>{{latency .}}</td>
+  <td>{{.SizeBytes}}B</td>
+</tr>

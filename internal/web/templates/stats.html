@@ -1,0 +1,12 @@
+{{template "head" .}}
+<h1>Stats</h1>
+<table>
+<thead><tr><th>Method</th><th>Calls</th><th>Errors</th></tr></thead>
+<tbody>
+{{range .Stats.ByMethod}}<tr><td class="method">{{.Method}}</td><td>{{.Calls}}</td><td>{{.Errors}}</td></tr>{{end}}
+</tbody>
+</table>
+<p>Total {{.Stats.TotalCalls}} calls, {{.Stats.Errors}} errors ·
+latency p50 {{printf "%.1f" .Stats.P50Ms}}ms, p95 {{printf "%.1f" .Stats.P95Ms}}ms
+({{.Stats.Samples}} samples)</p>
+{{template "foot" .}}

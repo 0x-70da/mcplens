@@ -255,3 +255,69 @@ func (s *Store) Purge(ctx context.Context, before time.Time) (events, sessions i
 	}
 	return events, sessions, nil
 }
+
+// PageFilter extends EventFilter for dashboard/TUI browsing: substring
+// search and cursor pagination (BeforeID = last id of previous page).
+type PageFilter struct {
+	Server    string
+	Method    string
+	SessionID string
+	Search    string
+	BeforeID  int64
+	Limit     int
+}
+
+// ListEventsPage returns one page of matching events, newest first.
+func (s *Store) ListEventsPage(ctx context.Context, f PageFilter) ([]StoredEvent, error) {
+	limit := f.Limit
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.queries.ListEventsPage(ctx, sqlcgen.ListEventsPageParams{
+		Column1: f.BeforeID, Column2: f.BeforeID,
+		Column3: f.Server, Column4: f.Server,
+		Column5: f.Method, Column6: f.Method,
+		Column7: f.SessionID, Column8: f.SessionID,
+		Column9: f.Search, Column10: f.Search, Column11: f.Search,
+		Limit: int64(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list events page: %w", err)
+	}
+	events := make([]StoredEvent, 0, len(rows))
+	for _, r := range rows {
+		events = append(events, rowToEvent(r.ID, r.SessionID, r.Time, r.Direction,
+			r.Kind, r.Method, r.RpcID, r.LatencyMs, r.SizeBytes, r.Payload, r.Error, r.ServerName))
+	}
+	return events, nil
+}
+
+// GetSession returns one session by id.
+func (s *Store) GetSession(ctx context.Context, id string) (Session, error) {
+	r, err := s.queries.GetSession(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Session{}, fmt.Errorf("session %s not found", id)
+	}
+	if err != nil {
+		return Session{}, fmt.Errorf("get session: %w", err)
+	}
+	started, _ := time.Parse(timeFormat, r.StartedAt)
+	sess := Session{
+		ID: r.ID, ServerName: r.ServerName, Command: r.Command,
+		StartedAt: started, EventCount: r.EventCount,
+	}
+	if r.EndedAt.Valid {
+		ended, _ := time.Parse(timeFormat, r.EndedAt.String)
+		sess.EndedAt = &ended
+	}
+	return sess, nil
+}
+
+// ListServers returns known server names, sorted.
+func (s *Store) ListServers(ctx context.Context) ([]string, error) {
+	names, err := s.queries.ListServers(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list servers: %w", err)
+	}
+	return names, nil
+}

@@ -1,0 +1,13 @@
+{{template "head" .}}
+<h1>Event #{{.Event.ID}}</h1>
+<p>{{.Event.ServerName}} · {{.Event.Direction}} · {{.Event.Kind}}
+{{if .Event.Method}}· <span class="method">{{.Event.Method}}</span>{{end}}
+· rpc id {{rpcID .Event}} · latency {{latency .Event}} · {{.Event.SizeBytes}}B</p>
+<p>Session <a href="/sessions/{{.Event.SessionID}}">{{.Event.SessionID}}</a> · {{timeFmt .Event.Time}}</p>
+<details open>
+  <summary>Payload</summary>
+  <button type="button" id="copy-payload">Copy</button>
+  <pre id="payload">{{prettyJSON .Event.Payload}}</pre>
+</details>
+{{if .Event.Error}}<details open><summary>Error</summary><pre>{{prettyJSON .Event.Error}}</pre></details>{{end}}
+{{template "foot" .}}

@@ -1,0 +1,5 @@
+{{range .Events}}{{template "row.html" .}}{{end}}
+{{if .NextID}}<tr id="more-row"><td colspan="9">
+<button hx-get="/events?before={{.NextID}}{{if .Filter.Server}}&server={{.Filter.Server}}{{end}}{{if .Filter.Method}}&method={{.Filter.Method}}{{end}}{{if .Filter.Search}}&q={{.Filter.Search}}{{end}}{{if .Filter.SessionID}}&session={{.Filter.SessionID}}{{end}}"
+  hx-target="#more-row" hx-swap="outerHTML">Load older</button>
+</td></tr>{{end}}

@@ -1,0 +1,16 @@
+{{template "head" .}}
+<h1>Live timeline</h1>
+<form hx-get="/events" hx-target="#rows" hx-trigger="input changed delay:300ms, submit">
+  <label>Server
+    <select name="server">
+      <option value="">all</option>
+      {{range .Servers}}<option value="{{.}}"{{if eq . $.Filter.Server}} selected{{end}}>{{.}}</option>{{end}}
+    </select>
+  </label>
+  <label>Method <input name="method" value="{{.Filter.Method}}" placeholder="tools/call"></label>
+  <label>Search <input name="q" value="{{.Filter.Search}}" placeholder="payload substring"></label>
+  <button type="submit">Filter</button>
+</form>
+<div hx-ext="sse" sse-connect="/stream" sse-swap="row" hx-target="#rows" hx-swap="afterbegin"></div>
+{{template "eventTable" .}}
+{{template "foot" .}}

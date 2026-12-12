@@ -94,3 +94,32 @@ DELETE FROM events WHERE time < ?;
 DELETE FROM sessions
 WHERE started_at < ?
   AND id NOT IN (SELECT DISTINCT session_id FROM events);
+
+-- name: ListEventsPage :many
+SELECT
+    e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
+    e.latency_ms, e.size_bytes, e.payload, e.error, s.name AS server_name
+FROM events e
+JOIN sessions sess ON sess.id = e.session_id
+JOIN servers s ON s.id = sess.server_id
+WHERE (CAST(? AS INTEGER) = 0 OR e.id < CAST(? AS INTEGER))
+  AND (CAST(? AS TEXT) = '' OR s.name = CAST(? AS TEXT))
+  AND (CAST(? AS TEXT) = '' OR e.method = CAST(? AS TEXT))
+  AND (CAST(? AS TEXT) = '' OR e.session_id = CAST(? AS TEXT))
+  AND (CAST(? AS TEXT) = '' OR e.payload LIKE '%' || CAST(? AS TEXT) || '%'
+       OR e.method LIKE '%' || CAST(? AS TEXT) || '%')
+ORDER BY e.id DESC
+LIMIT ?;
+
+-- name: GetSession :one
+SELECT
+    sess.id, s.name AS server_name, sess.command, sess.started_at,
+    sess.ended_at, COUNT(e.id) AS event_count
+FROM sessions sess
+JOIN servers s ON s.id = sess.server_id
+LEFT JOIN events e ON e.session_id = sess.id
+WHERE sess.id = ?
+GROUP BY sess.id;
+
+-- name: ListServers :many
+SELECT name FROM servers ORDER BY name;

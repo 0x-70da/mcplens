@@ -84,7 +84,7 @@ Non-goals for now: multi-tenant SaaS, TLS interception, LLM-based classifiers, a
 | Secret detection | Own rule set (regex + entropy) in embedded TOML/YAML, gitleaks-style rule IDs | Full control, embeddable |
 | Tokens/cost | Provider-reported `usage` fields (accurate); `tiktoken-go` only as fallback estimate; pricing table in embedded YAML | |
 | Policy | YAML rules first; `google/cel-go` for expressions later | |
-| **Dashboard** | **`a-h/templ` + htmx (+ SSE extension) + Tailwind via the standalone CLI**, assets embedded with `go:embed` | The common Go-native way: server-rendered, no Node toolchain, no SPA build, one binary. If the UI ever outgrows it, switch to a Vite SPA embedded the same way |
+| **Dashboard** | **`html/template` + htmx (+ SSE extension) + hand-written CSS**, assets embedded with `go:embed` (decision 2026-12-12, replacing templ+Tailwind: fewer build steps, stdlib auto-escaping for untrusted payloads, ~4 pages don't need a component framework) | Server-rendered, no Node toolchain, no SPA build, one binary. If the UI ever outgrows it, templates are replaceable without touching store/capture |
 | Dashboard assets | htmx vendored (pinned version, committed), no CDN | Offline, supply-chain safe |
 | Testing | stdlib `testing` + `go-cmp`, `rogpeppe/go-internal/testscript` (CLI tests), `goleak`, fuzzing, `httptest`; browser tests with `playwright-community/playwright-go` (build tag `e2e`) | Idiomatic Go testing, no Node needed |
 | Lint/format | `golangci-lint` v2 (with `gofumpt` + `goimports` formatters) | See quality gates |
@@ -139,7 +139,7 @@ internal/
   detect/         secrets/, injection/
   policy/
   pricing/
-  web/            dashboard: handlers, *.templ, static/ (htmx, built css), embed.go
+  web/            dashboard: handlers, templates/*.html, static/ (htmx, css)
   testutil/       fake MCP server (re-exec helper), fixtures, helpers
 npm/              npm shim (MVP 8)
 .agents/skills/   agent skills installed from skills.sh (pinned in skills-lock.json)
@@ -150,7 +150,7 @@ testdata/
 ```
 
 ## 6. Generated code rule
-`go install ...@latest` must work for anyone, without running generators. Therefore **generated files are committed** (`*_templ.go`, sqlc output, built Tailwind CSS). CI regenerates and fails if `git diff` is not empty.
+`go install ...@latest` must work for anyone, without running generators. Therefore **generated files are committed** (sqlc output). CI regenerates and fails if `git diff` is not empty.
 
 ## 7. Quality gates
 
@@ -158,14 +158,14 @@ Everything required before anything is called "done" is one command: **`task che
 
 | Gate | Tool | Task |
 |---|---|---|
-| Format | `gofumpt` + `goimports` (via golangci-lint formatters), `templ fmt` | `task fmt` / `task fmt:check` |
+| Format | `gofumpt` + `goimports` (via golangci-lint formatters) | `task fmt` / `task fmt:check` |
 | Lint / static analysis | `golangci-lint` v2 (see below) | `task lint` |
 | "Typecheck" | `go build ./...`, `go vet ./...`, and compile all tests (`go test -run '^$' ./...`) | `task build` / `task vet` |
 | Tests | `go test -race -shuffle=on -count=1 ./...` (race on Linux/macOS; Windows without race because it needs CGO) | `task test` |
 | Coverage | `-coverprofile`; target ≥ 80% on `jsonrpc`, `capture`, `detect`, `policy`, `store`; reported in CI, not gamed | `task cover` |
 | Vulnerabilities | `govulncheck` | `task vuln` |
 | Module hygiene | `go mod tidy -diff`, `go mod verify` | `task mod:check` |
-| Generated code | `go generate ./...` + sqlc + templ + tailwind, then `git diff --exit-code` | `task generate:check` |
+| Generated code | `go generate ./...` + sqlc, then `git diff --exit-code` | `task generate:check` |
 | SQL | `sqlc vet`, migrations apply cleanly on an empty DB (up and down) | part of `generate:check` / tests |
 | Secrets in repo | `gitleaks` | CI + pre-commit |
 | Workflows | `actionlint` | CI |
@@ -256,13 +256,13 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 
 ### MVP 3 — Dashboard and first release (v0.3.0)
 **Goal:** see everything in a browser, and ship a first installable release.
-- [ ] `internal/web`: `net/http` handlers returning HTML (templ components), htmx for filters/pagination, htmx SSE extension for live rows; Tailwind built with the standalone CLI (no Node); htmx vendored and pinned; everything embedded with `go:embed`
-- [ ] Pages: live timeline, session detail, event detail (request/response side by side, pretty-printed collapsible JSON, copy button), filters, search
-- [ ] `mcplens ui` (`--port`, `--no-open`, `--addr`); opens the default browser at the tokenized URL; sets a cookie and redirects
-- [ ] Localhost security: bind `127.0.0.1`, **Host-header validation (DNS-rebinding protection)**, per-run token, `SameSite=Strict` cookie, strict CSP (`default-src 'self'`), no external assets; non-local bind requires explicit `--auth-token`
-- [ ] Dark/light via `prefers-color-scheme`, responsive, accessible semantic HTML
-- [ ] Tests: handler tests with `httptest` (assert on rendered HTML), SSE test, a few browser tests (`playwright-go`, tag `e2e`)
-- [ ] `release.yml` + `.goreleaser.yaml` (binaries, checksums, changelog, signing, SBOM); **tag v0.1.0**
+- [x] `internal/web`: `net/http` handlers returning HTML (`html/template`), htmx for filters/pagination, htmx SSE extension for live rows; hand-written CSS (dark/light via `prefers-color-scheme`); htmx vendored and pinned; everything embedded with `go:embed`
+- [x] Pages: live timeline, session detail, event detail (request/response side by side, pretty-printed collapsible JSON, copy button), filters, search
+- [x] `mcplens ui` (`--port`, `--no-open`, `--addr`); opens the default browser at the tokenized URL; sets a cookie and redirects
+- [x] Localhost security: bind `127.0.0.1`, **Host-header validation (DNS-rebinding protection)**, per-run token, `SameSite=Strict` cookie, strict CSP (`default-src 'self'`), no external assets; non-local bind requires explicit `--auth-token`
+- [x] Dark/light via `prefers-color-scheme`, responsive, accessible semantic HTML
+- [x] Tests: handler tests with `httptest` (assert on rendered HTML), SSE test, a few browser tests (`playwright-go`, tag `e2e`)
+- [x] `release.yml` + `.goreleaser.yaml` (binaries, checksums, changelog, signing, SBOM); **tag v0.3.0**
 
 **DoD:** `mcplens ui` shows live traffic from a wrapped server; e2e passes; the released binary installs and runs on a clean machine on all three OSes.
 
@@ -318,6 +318,12 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 
 ### MVP 9+ (optional)
 Team/hosted mode (Postgres, auth, multi-user), OpenTelemetry/Prometheus export, CEL policies, webhooks/Slack alerts, session replay for MCP-server regression testing, opt-in TLS interception.
+
+### Post-1.0 — Terminal UI (TUI)
+- [ ] `mcplens tui` with Bubble Tea + Lip Gloss: live timeline, session/event
+  detail, filters/search — another read-only consumer of `internal/store`
+  query APIs (same surface as dashboard and CLI viewer). Planned after
+  v1.0.0; keep store queries UI-agnostic so this stays a thin layer.
 
 ---
 

@@ -1,0 +1,8 @@
+{{template "head" .}}
+<h1>Session {{.Session.ID}}</h1>
+<p>Server <strong>{{.Session.ServerName}}</strong> · started {{timeFmt .Session.StartedAt}}
+· {{if .Session.EndedAt}}ended {{timeFmt .Session.EndedAt}}{{else}}running{{end}}
+· {{.Session.EventCount}} events</p>
+<p class="method">{{.Session.Command}}</p>
+{{template "eventTable" .}}
+{{template "foot" .}}
