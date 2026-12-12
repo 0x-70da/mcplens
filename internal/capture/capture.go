@@ -46,6 +46,11 @@ type Event struct {
 	SizeBytes  int             `json:"size_bytes"`
 	Payload    json.RawMessage `json:"payload"`
 	Error      json.RawMessage `json:"error,omitempty"`
+	// HTTP proxy fields (proxy/llm modes); empty for stdio wrap.
+	Provider   string          `json:"provider,omitempty"`
+	Model      string          `json:"model,omitempty"`
+	StatusCode int             `json:"status_code,omitempty"`
+	Usage      json.RawMessage `json:"usage,omitempty"`
 }
 
 // Sink receives events from the pipeline's writer goroutine. Implementations

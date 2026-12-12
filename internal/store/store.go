@@ -193,6 +193,18 @@ func eventParams(ev capture.Event) sqlcgen.InsertEventParams {
 	if ev.Error != nil {
 		params.Error = sql.NullString{String: string(ev.Error), Valid: true}
 	}
+	if ev.Provider != "" {
+		params.Provider = sql.NullString{String: ev.Provider, Valid: true}
+	}
+	if ev.Model != "" {
+		params.Model = sql.NullString{String: ev.Model, Valid: true}
+	}
+	if ev.StatusCode != 0 {
+		params.StatusCode = sql.NullInt64{Int64: int64(ev.StatusCode), Valid: true}
+	}
+	if ev.Usage != nil {
+		params.UsageJson = sql.NullString{String: string(ev.Usage), Valid: true}
+	}
 	return params
 }
 
