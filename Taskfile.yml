@@ -1,0 +1,201 @@
+version: '3'
+
+# All project commands go through this file (see AGENTS.md section 3).
+# Bootstrap without a global task install: `go tool task check`.
+# Tools that cannot be pinned as go.mod tool directives without bumping the
+# module's Go version (golangci-lint, lefthook, gitleaks, actionlint) are
+# pinned by version here and run via `go run pkg@version`. sqlc is pinned
+# here too: as a tool directive it drags a ~57 MB / 127k-file ClickHouse
+# parser dependency into every `go mod download`, which also fails to unpack
+# in some sandboxed environments.
+
+vars:
+  SQLC_VERSION: v1.31.1
+  GOLANGCI_LINT_VERSION: v2.16.0
+  LEFTHOOK_VERSION: v2.3.2
+  GITLEAKS_VERSION: v8.30.1
+  ACTIONLINT_VERSION: v1.7.12
+  GO_FILES:
+    sh: git ls-files '*.go' ':!:.agents/**' 2>/dev/null || find . -name '*.go' -not -path './.agents/*'
+
+tasks:
+  check:
+    desc: Everything required before "done" (fmt, mod, generate, lint, vet, build, test, vuln)
+    cmds:
+      - task: fmt:check
+      - task: mod:check
+      - task: generate:check
+      - task: lint
+      - task: vet
+      - task: build
+      - task: test
+      - task: vuln
+
+  fmt:
+    desc: Format Go and templ files (gofumpt, goimports, templ fmt)
+    cmds:
+      # .agents/skills is vendored third-party content; never reformat it.
+      - go tool gofumpt -w cmd internal
+      - go tool goimports -w -local github.com/0x-70da/mcplens cmd internal
+      - |
+        if [ -n "$(find . -name '*.templ' -not -path './.agents/*' -print -quit)" ]; then
+          go tool templ fmt .
+        fi
+
+  fmt:check:
+    desc: Fail if any file is not formatted
+    cmds:
+      - |
+        unformatted="$(go tool gofumpt -l cmd internal ; go tool goimports -l -local github.com/0x-70da/mcplens cmd internal)"
+        if [ -n "$unformatted" ]; then
+          echo "unformatted files (run 'task fmt'):"
+          echo "$unformatted"
+          exit 1
+        fi
+      - |
+        if [ -n "$(find . -name '*.templ' -not -path './.agents/*' -print -quit)" ]; then
+          go tool templ fmt --fail .
+        fi
+
+  lint:
+    desc: Run golangci-lint (pinned; PATH binary preferred, else go run)
+    cmds:
+      - |
+        if command -v golangci-lint >/dev/null 2>&1; then
+          golangci-lint run ./...
+        else
+          go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@{{.GOLANGCI_LINT_VERSION}} run ./...
+        fi
+
+  vet:
+    desc: Run go vet and compile all tests
+    cmds:
+      - go vet ./...
+      - go test -run '^$' -count=1 ./...
+
+  build:
+    desc: Build all packages (CGO disabled, trimmed paths)
+    env:
+      CGO_ENABLED: '0'
+    cmds:
+      - go build -trimpath ./...
+
+  test:
+    desc: Run tests with race detector (except Windows) and shuffling
+    cmds:
+      - |
+        if [ "{{OS}}" = "windows" ]; then
+          go test -shuffle=on -count=1 ./...
+        else
+          go test -race -shuffle=on -count=1 ./...
+        fi
+
+  cover:
+    desc: Run tests with coverage profile
+    cmds:
+      - go test -shuffle=on -count=1 -coverprofile=coverage.out ./...
+      - go tool cover -func=coverage.out | tail -1
+
+  bench:
+    desc: Run benchmarks
+    cmds:
+      - go test -run '^$' -bench . -benchmem ./...
+
+  fuzz:
+    desc: Short fuzz run for every fuzz target (no-op until targets exist)
+    cmds:
+      - |
+        targets="$(grep -rl --include='*_test.go' '^func Fuzz' internal cmd 2>/dev/null || true)"
+        if [ -z "$targets" ]; then
+          echo "no fuzz targets yet"
+          exit 0
+        fi
+        for f in $targets; do
+          pkg="./$(dirname "$f")"
+          for name in $(grep -o '^func Fuzz[A-Za-z0-9_]*' "$f" | sed 's/^func //'); do
+            echo "fuzzing $pkg $name"
+            go test "$pkg" -run '^$' -fuzz "^${name}$" -fuzztime 60s
+          done
+        done
+
+  vuln:
+    desc: Scan for known vulnerabilities in dependencies
+    cmds:
+      - go tool govulncheck ./...
+
+  mod:check:
+    desc: Verify go.mod/go.sum are tidy and modules verify
+    cmds:
+      - go mod tidy -diff
+      - go mod verify
+
+  generate:
+    desc: Regenerate templ and sqlc output (no-op until sources exist)
+    cmds:
+      - |
+        if [ -n "$(find . -name '*.templ' -not -path './.agents/*' -print -quit)" ]; then
+          go tool templ generate
+        fi
+      - |
+        if [ -n "$(find internal/store/queries -name '*.sql' -print -quit 2>/dev/null)" ]; then
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@{{.SQLC_VERSION}} generate
+          go run github.com/sqlc-dev/sqlc/cmd/sqlc@{{.SQLC_VERSION}} vet
+        fi
+
+  generate:check:
+    desc: Fail if generated code is stale
+    cmds:
+      - task: generate
+      - |
+        # Fail only when generation changed tracked files or produced new
+        # generated files; unrelated work-in-progress must not fail check.
+        if ! git diff --exit-code -- .; then
+          echo "generated code is stale (run 'task generate' and commit the result)"
+          exit 1
+        fi
+        untracked="$(git ls-files --others --exclude-standard -- '*_templ.go' 'internal/store/sqlcgen/*.go')"
+        if [ -n "$untracked" ]; then
+          echo "untracked generated files (commit them):"
+          echo "$untracked"
+          exit 1
+        fi
+
+  e2e:
+    desc: Browser end-to-end tests (build tag e2e; dashboard arrives in MVP 3)
+    cmds:
+      - |
+        if [ -n "$(grep -rl 'go:build e2e' internal cmd 2>/dev/null || true)" ]; then
+          go test -tags e2e -count=1 ./...
+        else
+          echo "no e2e tests yet (dashboard arrives in MVP 3)"
+        fi
+
+  hooks:install:
+    desc: Install git hooks with lefthook (pinned)
+    cmds:
+      - |
+        if command -v lefthook >/dev/null 2>&1; then
+          lefthook install
+        else
+          go run github.com/evilmartians/lefthook/v2@{{.LEFTHOOK_VERSION}} install
+        fi
+
+  secrets:check:
+    desc: Scan the repo for committed secrets with gitleaks (pinned)
+    cmds:
+      - |
+        if command -v gitleaks >/dev/null 2>&1; then
+          gitleaks detect --redact --no-banner .
+        else
+          go run github.com/zricethezav/gitleaks/v8@{{.GITLEAKS_VERSION}} detect --redact --no-banner .
+        fi
+
+  workflows:check:
+    desc: Lint GitHub Actions workflows with actionlint (pinned)
+    cmds:
+      - |
+        if command -v actionlint >/dev/null 2>&1; then
+          actionlint
+        else
+          go run github.com/rhysd/actionlint/cmd/actionlint@{{.ACTIONLINT_VERSION}}
+        fi

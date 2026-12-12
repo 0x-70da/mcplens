@@ -1,0 +1,9 @@
+# mcplens documentation
+
+Documentation grows with each MVP (see [../PLAN.md](../PLAN.md)):
+
+- MVP 0 (Foundation): this stub, plus the README's configuration section.
+- MVP 1: stdio wrapper guide.
+- MVP 2: storage and terminal viewer reference.
+- MVP 3: dashboard guide and first release notes.
+- MVP 8: full docs — quickstart, modes, policy reference, security model, FAQ.

@@ -1,0 +1,12 @@
+env MCPLENS_LOG_LEVEL=verbose
+! exec mcplens version
+stderr 'invalid log level'
+! stdout .
+
+env MCPLENS_LOG_LEVEL=debug
+env MCPLENS_LOG_FORMAT=json
+exec mcplens version
+stdout '^mcplens '
+
+! exec mcplens --config does-not-exist.yaml version
+stderr 'config file'

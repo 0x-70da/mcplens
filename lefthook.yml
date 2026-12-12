@@ -1,0 +1,20 @@
+# Git hooks (see PLAN.md section 7). Install with: task hooks:install
+assert_lefthook_installed: true
+no_tty: true
+
+pre-commit:
+  parallel: true
+  jobs:
+    - name: fmt-check
+      glob: "*.go"
+      run: go tool task fmt:check
+    - name: lint
+      glob: "*.go"
+      run: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0 run --new-from-rev=HEAD ./...
+    - name: gitleaks
+      run: go run github.com/zricethezav/gitleaks/v8@v8.30.1 protect --staged --redact --no-banner
+
+pre-push:
+  jobs:
+    - name: test
+      run: go tool task test
