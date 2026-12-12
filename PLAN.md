@@ -231,15 +231,15 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 
 ### MVP 1 — stdio wrapper (the core trick)
 **Goal:** `mcplens wrap -- <command>` is invisible to client/server but records every message.
-- [ ] `jsonrpc`: message types (request/response/notification; id as string|number), newline-delimited framing with a large-message-safe reader (no default `bufio.Scanner` limit)
-- [ ] Spawn the child; forward client stdin → child stdin and child stdout → our stdout byte-faithfully; child stderr → our stderr; our logs never touch stdout
-- [ ] Cross-platform process handling: `exec.LookPath` and Windows `.cmd` shims (`npx`), process groups, signal/console-event handling, exit-code propagation, clean shutdown (close stdin, wait, kill after timeout)
-- [ ] Capture pipeline: bounded async channel, drop counter, flush on exit
-- [ ] Correlate request ↔ response by id **per direction** (servers can send requests to clients too); latency; errors and timeouts
-- [ ] Session ID (ULID) per run; server name from `--name` or the command
-- [ ] Temporary sink: JSONL file (SQLite arrives in MVP 2)
-- [ ] Tests: fake server through the wrapper (golden JSONL), fuzz the framing/parser, >1 MB payloads, slow/killed child, `goleak`, `-race`
-- [ ] Benchmark: per-message overhead on the stdio path
+- [x] `jsonrpc`: message types (request/response/notification; id as string|number), newline-delimited framing with a large-message-safe reader (no default `bufio.Scanner` limit)
+- [x] Spawn the child; forward client stdin → child stdin and child stdout → our stdout byte-faithfully; child stderr → our stderr; our logs never touch stdout
+- [x] Cross-platform process handling: `exec.LookPath` and Windows `.cmd` shims (`npx`), process groups, signal/console-event handling, exit-code propagation, clean shutdown (close stdin, wait, kill after timeout)
+- [x] Capture pipeline: bounded async channel, drop counter, flush on exit
+- [x] Correlate request ↔ response by id **per direction** (servers can send requests to clients too); latency; errors and timeouts
+- [x] Session ID (ULID) per run; server name from `--name` or the command
+- [x] Temporary sink: JSONL file (SQLite arrives in MVP 2)
+- [x] Tests: fake server through the wrapper (golden JSONL), fuzz the framing/parser, >1 MB payloads, slow/killed child, `goleak`, `-race`
+- [x] Benchmark: per-message overhead on the stdio path
 
 **DoD:** a Claude Desktop/Cursor-style config using `mcplens wrap -- <fake-server>` works unchanged; golden tests pass on all three OSes; no goroutine leaks; median overhead < 1 ms.
 
