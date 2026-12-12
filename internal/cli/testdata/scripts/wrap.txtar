@@ -1,0 +1,13 @@
+# wrap forwards the child's stdout untouched and records it as JSONL.
+exec mcplens wrap --name version-test --out $WORK/events.jsonl -- mcplens version
+stdout '^mcplens v0\.0\.0-test \(commit abc123, built 2026-12-12\)$'
+grep '"server_name":"version-test"' $WORK/events.jsonl
+grep '"direction":"s2c"' $WORK/events.jsonl
+
+# wrap without a command is a usage error.
+! exec mcplens wrap --
+stderr 'no command given'
+
+# wrap with an unknown command fails cleanly on stderr.
+! exec mcplens wrap -- mcplens-definitely-not-a-real-command-xyz
+stderr 'executable file not found|no such file|not found'

@@ -23,16 +23,26 @@ type BuildInfo struct {
 }
 
 type app struct {
-	info   BuildInfo
-	cfg    config.Config
-	logger *slog.Logger
+	info     BuildInfo
+	cfg      config.Config
+	logger   *slog.Logger
+	stdin    io.Reader
+	stdout   io.Writer
+	stderr   io.Writer
+	exitCode int
 }
 
 // Execute runs the mcplens CLI and returns the process exit code.
 // Program output goes to stdout; logs and errors go to stderr, so stdout
 // stays clean for protocol bytes in wrap mode.
 func Execute(ctx context.Context, args []string, stdout, stderr io.Writer, info BuildInfo) int {
-	root := newRootCmd(info, stderr)
+	return ExecuteWithStdin(ctx, args, os.Stdin, stdout, stderr, info)
+}
+
+// ExecuteWithStdin is Execute with an explicit client stdin, used by wrap
+// mode and tests.
+func ExecuteWithStdin(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer, info BuildInfo) int {
+	root, a := newRootCmd(ctx, info, stdin, stdout, stderr)
 	root.SetArgs(args)
 	root.SetOut(stdout)
 	root.SetErr(stderr)
@@ -40,11 +50,17 @@ func Execute(ctx context.Context, args []string, stdout, stderr io.Writer, info 
 		_, _ = fmt.Fprintf(stderr, "mcplens: %v\n", err) // best-effort error report
 		return 1
 	}
-	return 0
+	return a.exitCode
 }
 
-func newRootCmd(info BuildInfo, stderr io.Writer) *cobra.Command {
-	a := &app{info: resolveBuildInfo(info), logger: slog.New(slog.NewTextHandler(stderr, nil))}
+func newRootCmd(ctx context.Context, info BuildInfo, stdin io.Reader, stdout, stderr io.Writer) (*cobra.Command, *app) {
+	a := &app{
+		info:   resolveBuildInfo(info),
+		logger: slog.New(slog.NewTextHandler(stderr, nil)),
+		stdin:  stdin,
+		stdout: stdout,
+		stderr: stderr,
+	}
 
 	root := &cobra.Command{
 		Use:   "mcplens",
@@ -78,7 +94,8 @@ secret-leak detection and policy control. Captured traffic stays local.`,
 	flags.String("data-dir", "", "directory for captured traffic data")
 
 	root.AddCommand(newVersionCmd(a))
-	return root
+	root.AddCommand(newWrapCmd(ctx, a))
+	return root, a
 }
 
 func newVersionCmd(a *app) *cobra.Command {

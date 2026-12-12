@@ -10,9 +10,36 @@ in a local dashboard, warns about leaks, and can enforce rules.
 Captured traffic contains secrets and private data, so it **stays local**:
 no telemetry, and no network calls except the proxied traffic itself.
 
-> Status: **MVP 0 (Foundation)** — repo, CLI skeleton, config, quality gates
-> and CI. The stdio wrapper arrives in MVP 1; see [PLAN.md](PLAN.md) for the
-> full roadmap.
+> Status: **MVP 1 (stdio wrapper)** — `mcplens wrap` records stdio MCP
+> traffic to a JSONL capture file. Storage/viewer arrive in MVP 2; see
+> [PLAN.md](PLAN.md) for the full roadmap.
+
+## Usage: wrap a stdio MCP server
+
+Point your MCP client at `mcplens wrap` instead of the server directly.
+For example, in a Claude Desktop / Cursor style config:
+
+```json
+{
+  "mcpServers": {
+    "filesystem": {
+      "command": "mcplens",
+      "args": ["wrap", "--name", "filesystem", "--",
+               "npx", "-y", "@modelcontextprotocol/server-filesystem", "/data"]
+    }
+  }
+}
+```
+
+`wrap` forwards newline-delimited JSON-RPC byte-faithfully (stdout carries
+only protocol bytes; logs go to stderr) and records every message —
+direction, kind, method, RPC id, latency, size and raw payload — to
+`<data-dir>/sessions/<session-id>.jsonl` (override with `--out`). Capture
+is asynchronous through a bounded pipeline: storage failures or a full
+pipeline drop log events, never stall traffic. `--shutdown-timeout`
+(default `5s`) bounds how long wrap waits for the server to exit after
+stdin closes before killing its process group; the server's exit code is
+propagated.
 
 ## Planned usage
 
