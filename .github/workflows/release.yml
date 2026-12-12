@@ -22,7 +22,7 @@ jobs:
           go-version: stable
           check-latest: true
       - name: Install cosign
-        uses: sigstore/cosign-installer@v4
+        uses: sigstore/cosign-installer@v4.1.4
       - name: Install syft (SBOM)
         uses: anchore/sbom-action/download-syft@v0
       - name: Run GoReleaser
