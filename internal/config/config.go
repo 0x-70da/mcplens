@@ -32,16 +32,20 @@ type Config struct {
 	ConfigDir  string
 	CacheDir   string
 	ConfigFile string
+	// RetentionDays deletes captured events older than this many days on
+	// wrap startup; 0 keeps history forever.
+	RetentionDays int
 }
 
 // flatConfig mirrors Config with flat koanf keys for unmarshalling.
 type flatConfig struct {
-	LogLevel   string `koanf:"log.level"`
-	LogFormat  string `koanf:"log.format"`
-	DataDir    string `koanf:"data_dir"`
-	ConfigDir  string `koanf:"config_dir"`
-	CacheDir   string `koanf:"cache_dir"`
-	ConfigFile string `koanf:"config_file"`
+	LogLevel      string `koanf:"log.level"`
+	LogFormat     string `koanf:"log.format"`
+	DataDir       string `koanf:"data_dir"`
+	ConfigDir     string `koanf:"config_dir"`
+	CacheDir      string `koanf:"cache_dir"`
+	ConfigFile    string `koanf:"config_file"`
+	RetentionDays int    `koanf:"retention_days"`
 }
 
 // Paths holds the OS-standard directories mcplens uses.
@@ -102,11 +106,12 @@ func load(paths Paths, configFile string, flags *pflag.FlagSet, getenv func(stri
 	k := koanf.New(".")
 
 	defaults := map[string]any{
-		"log.level":  "info",
-		"log.format": "text",
-		"data_dir":   paths.DataDir,
-		"config_dir": paths.ConfigDir,
-		"cache_dir":  paths.CacheDir,
+		"log.level":      "info",
+		"log.format":     "text",
+		"data_dir":       paths.DataDir,
+		"config_dir":     paths.ConfigDir,
+		"cache_dir":      paths.CacheDir,
+		"retention_days": 0,
 	}
 	if err := k.Load(confmap.Provider(defaults, "."), nil); err != nil {
 		return Config{}, fmt.Errorf("config: load defaults: %w", err)
@@ -136,6 +141,7 @@ func load(paths Paths, configFile string, flags *pflag.FlagSet, getenv func(stri
 			for _, key := range []string{
 				"MCPLENS_LOG_LEVEL", "MCPLENS_LOG_FORMAT",
 				"MCPLENS_DATA_DIR", "MCPLENS_CONFIG_DIR", "MCPLENS_CACHE_DIR",
+				"MCPLENS_RETENTION_DAYS",
 			} {
 				if v := getenv(key); v != "" {
 					out = append(out, key+"="+v)
@@ -160,11 +166,12 @@ func load(paths Paths, configFile string, flags *pflag.FlagSet, getenv func(stri
 		return Config{}, fmt.Errorf("config: decode: %w", err)
 	}
 	cfg := Config{
-		Log:        LogConfig{Level: strings.ToLower(flat.LogLevel), Format: strings.ToLower(flat.LogFormat)},
-		DataDir:    flat.DataDir,
-		ConfigDir:  flat.ConfigDir,
-		CacheDir:   flat.CacheDir,
-		ConfigFile: resolvedFile,
+		Log:           LogConfig{Level: strings.ToLower(flat.LogLevel), Format: strings.ToLower(flat.LogFormat)},
+		DataDir:       flat.DataDir,
+		ConfigDir:     flat.ConfigDir,
+		CacheDir:      flat.CacheDir,
+		ConfigFile:    resolvedFile,
+		RetentionDays: flat.RetentionDays,
 	}
 	if err := cfg.validate(); err != nil {
 		return Config{}, err
@@ -243,6 +250,9 @@ func (c Config) validate() error {
 	}
 	if c.CacheDir == "" {
 		return errors.New("config: cache_dir must not be empty")
+	}
+	if c.RetentionDays < 0 {
+		return errors.New("config: retention_days must not be negative")
 	}
 	return nil
 }

@@ -14,6 +14,11 @@ import (
 	"github.com/0x-70da/mcplens/internal/config"
 )
 
+// version is the release version of this build, bumped once per MVP:
+// MVP n ships as v0.n.0 and the final MVP (8) as v1.0.0. Release builds may
+// override it via ldflags; `go install` pseudo-versions are never shown.
+const version = "v0.2.0"
+
 // BuildInfo carries version metadata injected via ldflags at release time.
 // Empty fields are filled from runtime/debug.ReadBuildInfo when available.
 type BuildInfo struct {
@@ -95,6 +100,11 @@ secret-leak detection and policy control. Captured traffic stays local.`,
 
 	root.AddCommand(newVersionCmd(a))
 	root.AddCommand(newWrapCmd(ctx, a))
+	root.AddCommand(newLogsCmd(ctx, a))
+	root.AddCommand(newSessionsCmd(ctx, a))
+	root.AddCommand(newShowCmd(ctx, a))
+	root.AddCommand(newStatsCmd(ctx, a))
+	root.AddCommand(newPurgeCmd(ctx, a))
 	return root, a
 }
 
@@ -123,14 +133,12 @@ func newLogger(w io.Writer, cfg config.LogConfig) *slog.Logger {
 	return slog.New(slog.NewTextHandler(w, opts))
 }
 
-// resolveBuildInfo fills empty fields from the embedded build info so
-// `go install ...@latest` binaries still report a useful version.
+// resolveBuildInfo fills empty fields from the embedded build info. The
+// version defaults to the embedded release version (v0.<MVP>.0), never a
+// Go pseudo-version.
 func resolveBuildInfo(info BuildInfo) BuildInfo {
-	if info.Version == "" || info.Commit == "" || info.Date == "" {
+	if info.Commit == "" || info.Date == "" {
 		if bi, ok := debug.ReadBuildInfo(); ok {
-			if info.Version == "" && bi.Main.Version != "" && bi.Main.Version != "(devel)" {
-				info.Version = bi.Main.Version
-			}
 			for _, setting := range bi.Settings {
 				switch setting.Key {
 				case "vcs.revision":
@@ -146,7 +154,10 @@ func resolveBuildInfo(info BuildInfo) BuildInfo {
 		}
 	}
 	if info.Version == "" {
-		info.Version = "dev"
+		info.Version = version
+	}
+	if len(info.Commit) > 12 {
+		info.Commit = info.Commit[:12]
 	}
 	if info.Commit == "" {
 		info.Commit = "unknown"
