@@ -49,16 +49,20 @@ func batchCommand(ctx context.Context, path string, args []string) *exec.Cmd {
 	// #nosec G204 -- argv is the operator-configured MCP server command.
 	cmd := exec.CommandContext(context.WithoutCancel(ctx), "cmd.exe")
 	cmd.SysProcAttr = &syscall.SysProcAttr{
-		CmdLine:       "/c " + strings.Join(quoted, " "),
+		// /s /c with the whole command wrapped in one extra pair of
+		// quotes: without it, cmd.exe strips the first and last quote
+		// of a quoted shim path (e.g. "C:\Program Files\nodejs\npx.cmd")
+		// and drops into an interactive prompt instead of running it.
+		CmdLine:       `/s /c "` + strings.Join(quoted, " ") + `"`,
 		CreationFlags: syscall.CREATE_NEW_PROCESS_GROUP,
 	}
 	return cmd
 }
 
-// quoteArg quotes one argument for cmd.exe when it contains spaces or
-// quotes, escaping embedded quotes by doubling them.
+// quoteArg quotes one argument for cmd.exe when it contains spaces, quotes
+// or cmd metacharacters, escaping embedded quotes by doubling them.
 func quoteArg(arg string) string {
-	if arg != "" && !strings.ContainsAny(arg, " \t\"") {
+	if arg != "" && !strings.ContainsAny(arg, " \t\"&|<>^%()") {
 		return arg
 	}
 	return `"` + strings.ReplaceAll(arg, `"`, `""`) + `"`
