@@ -239,3 +239,33 @@ func isWrapped(argv []string) bool {
 func isGatewayURL(url string) bool {
 	return strings.HasPrefix(url, ProxyBase+"/mcp/")
 }
+
+// oauthHosts are remote MCP hosts known to use OAuth discovery from the
+// server URL; rewriting them to 127.0.0.1 breaks their login flow, so
+// setup skips them.
+var oauthHosts = []string{
+	"api.githubcopilot.com",
+	"mcp.notion.com",
+	"mcp.figma.com",
+	"mcp.linear.app",
+	"mcp.atlassian.com",
+	"mcp.sentry.dev",
+}
+
+// IsOAuthRemote reports whether a remote entry likely uses OAuth.
+func IsOAuthRemote(entry map[string]any, rawURL string) bool {
+	if entry != nil {
+		if _, ok := entry["oauth"]; ok {
+			return true
+		}
+		if _, ok := entry["oauthClientId"]; ok {
+			return true
+		}
+	}
+	for _, host := range oauthHosts {
+		if strings.Contains(rawURL, host) {
+			return true
+		}
+	}
+	return false
+}

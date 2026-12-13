@@ -20,9 +20,12 @@ no telemetry, and no network calls except the proxied traffic itself.
 ## Quickstart
 
 ```bash
-mcplens setup all     # one-time: wire OpenCode/Claude/Codex/Copilot configs
-                      # through mcplens (shows changes, asks, keeps backups)
-mcplens up            # dashboard 7777 + MCP gateway 7778 + LLM proxy 7779
+mcplens up            # temporary by default: wires OpenCode/Claude/Codex/
+                      # Copilot configs, serves dashboard 7777 + MCP gateway
+                      # 7778 + LLM proxy 7779, restores configs on Ctrl+C
+mcplens setup all     # permanent alternative: wire configs once (shows
+                      # changes, asks, keeps backups), then mcplens up --permanent
+mcplens autostart     # run mcplens up --permanent automatically at login
 ```
 
 Local servers are wrapped automatically; remote servers point at
@@ -32,10 +35,13 @@ T3 Code, `mcplens setup t3` prints the entries to add once in
 Settings -> Tools -> MCP gateway (shared by all T3 providers/agents).
 Individual clients: `mcplens setup opencode|claude|codex|copilot`.
 
-After setup, remote servers reach mcplens at 127.0.0.1:7778, so
-`mcplens up` must be running or those servers will fail to connect.
-`mcplens setup all --undo` restores the original configs exactly;
-`--dry-run` previews without writing.
+In permanent mode remote servers reach mcplens at 127.0.0.1:7778, so
+`mcplens up --permanent` (or autostart) must be running or those servers
+will fail to connect. `mcplens setup all --undo` restores the original
+configs exactly; `--dry-run` previews without writing. OAuth remote
+servers (e.g. GitHub) are skipped by setup, since their auth discovery
+breaks via a gateway URL. Captured traffic stays in the dashboard
+history after either mode ends.
 
 ## Usage: wrap a stdio MCP server
 

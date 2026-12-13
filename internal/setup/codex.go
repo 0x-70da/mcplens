@@ -85,9 +85,12 @@ func rewriteCodex(content []byte, reg *Registry) ([]byte, []Change, []string, er
 			cur.argsIdx = i
 		case "url":
 			if s, err := strconv.Unquote(strings.TrimSpace(value)); err == nil {
-				if isGatewayURL(s) {
+				switch {
+				case IsOAuthRemote(nil, s):
+					skipped = append(skipped, cur.name+": OAuth remote server (auth discovery breaks via gateway) — left as is")
+				case isGatewayURL(s):
 					skipped = append(skipped, cur.name+": already via gateway")
-				} else {
+				default:
 					reg.Remotes[cur.name] = s
 					lines[i] = "url = " + tomlString(RemoteURL(cur.name))
 					changes = append(changes, Change{cur.name, "remote", s + " -> " + RemoteURL(cur.name)})
