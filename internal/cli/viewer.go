@@ -6,12 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
 
+	"github.com/0x-70da/mcplens/internal/cost"
 	"github.com/0x-70da/mcplens/internal/store"
 )
 
@@ -249,10 +251,12 @@ func newStatsCmd(ctx context.Context, a *app) *cobra.Command {
 			if stats.TotalCalls > 0 {
 				errorRate = 100 * float64(stats.Errors) / float64(stats.TotalCalls)
 			}
-			_, err = fmt.Fprintf(out,
+			if _, err := fmt.Fprintf(out,
 				"total: %d calls, %d errors (%.1f%%), latency p50 %.1fms p95 %.1fms (%d samples)\n",
-				stats.TotalCalls, stats.Errors, errorRate, stats.P50Ms, stats.P95Ms, stats.Samples)
-			return err
+				stats.TotalCalls, stats.Errors, errorRate, stats.P50Ms, stats.P95Ms, stats.Samples); err != nil {
+				return err
+			}
+			return printCost(ctx, a, st, sinceTime, out)
 		},
 	}
 	cmd.Flags().StringVar(&since, "since", "", "only events newer than this (e.g. 24h, 7d)")
@@ -302,4 +306,65 @@ func newPurgeCmd(ctx context.Context, a *app) *cobra.Command {
 	flags.StringVar(&olderThan, "older-than", "", "delete events older than this (e.g. 30d, 720h)")
 	flags.BoolVar(&yes, "yes", false, "confirm deletion")
 	return cmd
+}
+
+func printCost(ctx context.Context, a *app, st *store.Store, since time.Time, out io.Writer) error {
+	pricing, err := cost.Load(a.cfg.ConfigDir)
+	if err != nil {
+		return err
+	}
+	rep, err := cost.BuildReport(ctx, st, pricing, since)
+	if err != nil {
+		return err
+	}
+	if rep.Requests > 0 {
+		if _, err := fmt.Fprintf(out, "\ncost: %s across %d requests (%d input / %d output / %d cache-read / %d cache-write tokens)\n",
+			cost.FormatUSD(rep.TotalUSD), rep.Requests, rep.TotalUsage.Input, rep.TotalUsage.Output,
+			rep.TotalUsage.CacheRead, rep.TotalUsage.CacheWrite); err != nil {
+			return err
+		}
+		for _, b := range rep.ByModel {
+			price := cost.FormatUSD(b.CostUSD)
+			if !b.Known {
+				price = "unknown pricing"
+			}
+			if _, err := fmt.Fprintf(out, "  %-32s %6d requests  %s\n", b.Key, b.Count, price); err != nil {
+				return err
+			}
+		}
+		if rep.Unknown > 0 {
+			if _, err := fmt.Fprintf(out, "  (%d requests with unknown model pricing; add them to pricing.yaml)\n", rep.Unknown); err != nil {
+				return err
+			}
+		}
+	}
+	overhead, err := cost.ToolOverhead(ctx, st)
+	if err != nil {
+		return err
+	}
+	if len(overhead) > 0 {
+		if _, err := fmt.Fprintln(out, "\ntool-definition overhead (estimated tokens added to every request):"); err != nil {
+			return err
+		}
+		for _, o := range overhead {
+			if _, err := fmt.Fprintf(out, "  %-32s %3d tools  ~%d tokens/request\n", o.Server, o.Tools, o.EstTokens); err != nil {
+				return err
+			}
+		}
+	}
+	largest, err := cost.LargestToolResults(ctx, st, since, 10)
+	if err != nil {
+		return err
+	}
+	if len(largest) > 0 {
+		if _, err := fmt.Fprintln(out, "\nlargest tool results (estimated tokens added to context):"); err != nil {
+			return err
+		}
+		for _, l := range largest {
+			if _, err := fmt.Fprintf(out, "  %-32s ~%d tokens  %s\n", l.Server, l.EstTokens, l.Time); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }

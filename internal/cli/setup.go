@@ -18,6 +18,7 @@ import (
 	"github.com/oklog/ulid/v2"
 	"github.com/spf13/cobra"
 
+	"github.com/0x-70da/mcplens/internal/cost"
 	"github.com/0x-70da/mcplens/internal/proxy/httpmcp"
 	"github.com/0x-70da/mcplens/internal/proxy/llm"
 	"github.com/0x-70da/mcplens/internal/setup"
@@ -279,6 +280,9 @@ pair with autostart).`,
 				srv, err := web.New(st, token, a.logger)
 				if err != nil {
 					return err
+				}
+				if pricing, err := cost.Load(a.cfg.ConfigDir); err == nil {
+					srv.SetCost(pricing, a.cfg.BudgetMonthlyUSD)
 				}
 				uiHandler = srv.Handler()
 				if _, err := fmt.Fprintf(a.stderr, "dashboard: http://127.0.0.1:7777/?token=%s\n", token); err != nil {

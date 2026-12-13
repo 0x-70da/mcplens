@@ -128,3 +128,32 @@ GROUP BY sess.id;
 
 -- name: ListServers :many
 SELECT name FROM servers ORDER BY name;
+
+-- name: UsageEvents :many
+SELECT e.time, e.session_id, e.provider, e.model, e.usage_json, s.name AS server_name
+FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE e.usage_json IS NOT NULL AND e.time >= ?
+ORDER BY e.time;
+
+-- name: LatestToolsList :many
+SELECT s.name AS server_name, e.size_bytes, e.time, e.payload
+FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE e.method = 'tools/list' AND e.direction = 's2c'
+  AND e.id = (SELECT MAX(e2.id) FROM events e2
+              JOIN sessions ses2 ON ses2.id = e2.session_id
+              WHERE ses2.server_id = ses.server_id
+                AND e2.method = 'tools/list' AND e2.direction = 's2c')
+ORDER BY e.size_bytes DESC;
+
+-- name: LargestToolResults :many
+SELECT e.id, e.time, s.name AS server_name, e.size_bytes
+FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE e.method = 'tools/call' AND e.direction = 's2c' AND e.time >= ?
+ORDER BY e.size_bytes DESC
+LIMIT ?;

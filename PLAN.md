@@ -285,12 +285,12 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 > after a one-time setup. API keys stay in the client.
 
 ### MVP 5 — Tokens and cost
-- [ ] Read `usage` (input/output/cache read/cache write tokens) from responses
-- [ ] Embedded pricing YAML (per model, versioned, user-overridable)
-- [ ] Cost per session/day/model/tool in dashboard and `mcplens stats`; budget view
-- [ ] **Tool-definition overhead report:** size of `tools/list` in tokens, "this server adds ~N tokens to every request"
-- [ ] Largest tool results report (what bloats context)
-- [ ] Tests with recorded provider responses in `testdata/`
+- [x] Read `usage` (input/output/cache read/cache write tokens) from responses
+- [x] Embedded pricing YAML (per model, versioned, user-overridable)
+- [x] Cost per session/day/model/tool in dashboard and `mcplens stats`; budget view
+- [x] **Tool-definition overhead report:** size of `tools/list` in tokens, "this server adds ~N tokens to every request"
+- [x] Largest tool results report (what bloats context)
+- [x] Tests with recorded provider responses in `testdata/`
 
 **DoD:** dashboard shows cost per day/model/session; the overhead report works for the fake server and one real server.
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/0x-70da/mcplens/internal/cost"
 	"github.com/0x-70da/mcplens/internal/web"
 )
 
@@ -63,6 +64,9 @@ func (a *app) runUI(ctx context.Context, addr string, port int, noOpen bool, aut
 	srv, err := web.New(st, token, a.logger)
 	if err != nil {
 		return err
+	}
+	if pricing, err := cost.Load(a.cfg.ConfigDir); err == nil {
+		srv.SetCost(pricing, a.cfg.BudgetMonthlyUSD)
 	}
 	listenAddr := net.JoinHostPort(addr, strconv.Itoa(port))
 	url := fmt.Sprintf("http://%s/?token=%s", listenAddr, token)
