@@ -9,8 +9,10 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/oklog/ulid/v2"
@@ -195,6 +197,7 @@ func newUpCmd(ctx context.Context, a *app) *cobra.Command {
 		addr              string
 		openaiUpstream    string
 		anthropicUpstream string
+		permanent         bool
 	)
 	cmd := &cobra.Command{
 		Use:   "up",
@@ -202,11 +205,25 @@ func newUpCmd(ctx context.Context, a *app) *cobra.Command {
 		Long: `up starts the dashboard (7777), the MCP gateway for all remote
 servers registered by setup (7778, /mcp/<name>), and the LLM proxy
 (7779) in one process. Run setup once, then just keep "mcplens up"
-running while you work.`,
+running while you work. By default up is temporary: it first runs setup
+for all clients and restores the original configs when it exits
+(Ctrl+C), so nothing stays rewritten after the session; captured
+traffic remains in the dashboard history either way. With --permanent
+it serves only (configs already rewritten by setup stay rewritten;
+pair with autostart).`,
 		Args: cobra.NoArgs,
 		RunE: func(_ *cobra.Command, _ []string) error {
+			ctx, stop := signal.NotifyContext(ctx, syscall.SIGINT, syscall.SIGTERM)
+			defer stop()
 			if err := checkLoopback(addr); err != nil {
 				return err
+			}
+			if !permanent {
+				restore, err := a.applySetupAll()
+				if err != nil {
+					return err
+				}
+				defer restore()
 			}
 			reg, err := setup.LoadRegistry(a.cfg.ConfigDir)
 			if err != nil {
@@ -319,5 +336,48 @@ running while you work.`,
 	flags.StringVar(&addr, "addr", "127.0.0.1", "bind address (loopback only)")
 	flags.StringVar(&openaiUpstream, "openai-upstream", "https://api.openai.com", "OpenAI-compatible upstream")
 	flags.StringVar(&anthropicUpstream, "anthropic-upstream", "https://api.anthropic.com", "Anthropic upstream")
+	flags.BoolVar(&permanent, "permanent", false,
+		"serve only; do not run setup or restore configs on exit")
 	return cmd
+}
+
+// applySetupAll rewrites all client configs and returns a restore func.
+func (a *app) applySetupAll() (func(), error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return nil, err
+	}
+	cwd, _ := os.Getwd()
+	reg, err := setup.LoadRegistry(a.cfg.ConfigDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, c := range setup.Clients() {
+		results, err := setup.Apply(c, home, cwd, reg, false)
+		if err != nil {
+			return nil, err
+		}
+		for _, res := range results {
+			for _, ch := range res.Changes {
+				if _, err := fmt.Fprintf(a.stderr, "setup %s: %s %s\n", res.Client, ch.Kind, ch.Server); err != nil {
+					return nil, err
+				}
+			}
+		}
+	}
+	if err := reg.Save(); err != nil {
+		return nil, err
+	}
+	return func() {
+		for _, c := range setup.Clients() {
+			restored, err := setup.Undo(c, home, cwd)
+			if err != nil {
+				a.logger.Warn("restore config failed", "client", c.Name, "error", err)
+				continue
+			}
+			for _, path := range restored {
+				_, _ = fmt.Fprintf(a.stderr, "restored %s\n", path)
+			}
+		}
+	}, nil
 }

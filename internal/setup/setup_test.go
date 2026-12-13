@@ -81,9 +81,14 @@ url = "https://mcp.figma.com/mcp"
 			}
 		}
 	}
-	if reg.Remotes["context7"] != "https://mcp.context7.com/mcp" ||
-		reg.Remotes["github"] != "https://api.githubcopilot.com/mcp/" ||
-		reg.Remotes["figma"] != "https://mcp.figma.com/mcp" {
+	if reg.Remotes["context7"] != "https://mcp.context7.com/mcp" {
+		t.Errorf("remotes = %+v", reg.Remotes)
+	}
+	// OAuth remotes (github, figma) are skipped, never registered.
+	if _, ok := reg.Remotes["github"]; ok {
+		t.Errorf("github OAuth remote should be skipped: %+v", reg.Remotes)
+	}
+	if _, ok := reg.Remotes["figma"]; ok {
 		t.Errorf("remotes = %+v", reg.Remotes)
 	}
 	oc, _ := os.ReadFile(filepath.Join(cwd, "opencode.json"))
@@ -92,7 +97,7 @@ url = "https://mcp.figma.com/mcp"
 	}
 	codex, _ := os.ReadFile(filepath.Join(home, ".codex", "config.toml"))
 	if !strings.Contains(string(codex), `command = "mcplens"`) ||
-		!strings.Contains(string(codex), "127.0.0.1:7778/mcp/figma") ||
+		!strings.Contains(string(codex), "https://mcp.figma.com/mcp") ||
 		!strings.Contains(string(codex), `model = "gpt-x"`) {
 		t.Errorf("config.toml = %s", codex)
 	}

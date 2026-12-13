@@ -48,6 +48,10 @@ func rewriteOpenCode(content []byte, reg *Registry) ([]byte, []Change, []string,
 			changes = append(changes, Change{name, "wrap", strings.Join(argv, " ")})
 		case "remote":
 			url, _ := entry["url"].(string)
+			if IsOAuthRemote(entry, url) {
+				skipped = append(skipped, name+": OAuth remote server (auth discovery breaks via gateway) — left as is")
+				continue
+			}
 			if url == "" || isGatewayURL(url) {
 				skipped = append(skipped, name+": already via gateway or no url")
 				continue
@@ -86,6 +90,10 @@ func rewriteJSONServers(content []byte, reg *Registry, key string, _ jsonStyle) 
 			continue
 		}
 		if url, _ := entry["url"].(string); url != "" {
+			if IsOAuthRemote(entry, url) {
+				skipped = append(skipped, name+": OAuth remote server (auth discovery breaks via gateway) — left as is")
+				continue
+			}
 			if isGatewayURL(url) {
 				skipped = append(skipped, name+": already via gateway")
 				continue
