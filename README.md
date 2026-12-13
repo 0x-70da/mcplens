@@ -10,12 +10,32 @@ in a local dashboard, warns about leaks, and can enforce rules.
 Captured traffic contains secrets and private data, so it **stays local**:
 no telemetry, and no network calls except the proxied traffic itself.
 
-> Status: **MVP 3 (dashboard and first release)** — `mcplens wrap` records
-> stdio MCP traffic into a shared local SQLite history; `mcplens ui` opens
-> the live dashboard, and `logs`, `sessions`, `show`, `stats` and `purge`
-> query it from the terminal. See
+> Status: **MVP 4 + onboarding (v0.4.1)** — `mcplens setup all` wires your
+> MCP clients through mcplens, `mcplens up` runs the dashboard, MCP gateway
+> and LLM proxy in one process, and `wrap`/`proxy`/`llm` record traffic
+> into a shared local SQLite history. See
 > [PLAN.md](PLAN.md) for the full roadmap. Versions follow the MVP number:
 > MVP n is `v0.n.0`, the final MVP 8 is `v1.0.0`.
+
+## Quickstart
+
+```bash
+mcplens setup all     # one-time: wire OpenCode/Claude/Codex/Copilot configs
+                      # through mcplens (shows changes, asks, keeps backups)
+mcplens up            # dashboard 7777 + MCP gateway 7778 + LLM proxy 7779
+```
+
+Local servers are wrapped automatically; remote servers point at
+`http://127.0.0.1:7778/mcp/<name>` and mcplens remembers the real upstream.
+API keys stay in the client; mcplens never reads or stores them. For
+T3 Code, `mcplens setup t3` prints the entries to add once in
+Settings -> Tools -> MCP gateway (shared by all T3 providers/agents).
+Individual clients: `mcplens setup opencode|claude|codex|copilot`.
+
+After setup, remote servers reach mcplens at 127.0.0.1:7778, so
+`mcplens up` must be running or those servers will fail to connect.
+`mcplens setup all --undo` restores the original configs exactly;
+`--dry-run` previews without writing.
 
 ## Usage: wrap a stdio MCP server
 
@@ -69,14 +89,18 @@ Live timeline (SSE), session and event detail, filters and search, stats.
 Localhost-only by default with a per-run token cookie, Host validation and
 strict CSP; a non-loopback `--addr` requires an explicit `--auth-token`.
 
-## Planned usage
+## Remote MCP and LLM APIs
 
 ```bash
-mcplens init                      # find Claude Desktop/Cursor/VS Code configs, offer to wrap servers
-mcplens proxy --upstream https://mcp.example.com/mcp   # remote MCP servers
-mcplens llm                       # LLM API proxy via base-URL override
-mcplens policy check policy.yaml  # validate rules
+mcplens proxy --upstream https://mcp.example.com/mcp   # one remote MCP server on 7778
+mcplens llm                       # LLM API proxy on 7779 via base-URL override
 ```
+
+Point a client at the LLM proxy with `ANTHROPIC_BASE_URL=http://127.0.0.1:7779`
+or `OPENAI_BASE_URL=http://127.0.0.1:7779/v1`. Auth headers are forwarded
+upstream and never stored. Model, usage and stop reason are recorded.
+
+Planned: `mcplens policy check policy.yaml` (MVP 7).
 
 Three ways to put it in the path of traffic: a **stdio wrapper** for local MCP
 servers, an **HTTP reverse proxy** for remote MCP servers, and an **LLM API
