@@ -277,6 +277,13 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 
 **DoD:** point an agent's base URL at `mcplens llm` and a remote MCP URL at `mcplens proxy`; both stream correctly and appear in the dashboard.
 
+> Onboarding pulled forward (2026-12-13, user request): `mcplens setup
+> [opencode|claude|codex|copilot|t3|all]` rewrites client MCP configs
+> (wrap local, gateway URL for remote, backup + --undo) and `mcplens up`
+> runs dashboard + MCP gateway (/mcp/<name>) + LLM proxy in one process,
+> so any agent/tool (incl. T3 Code's MCP gateway) routes through mcplens
+> after a one-time setup. API keys stay in the client.
+
 ### MVP 5 — Tokens and cost
 - [ ] Read `usage` (input/output/cache read/cache write tokens) from responses
 - [ ] Embedded pricing YAML (per model, versioned, user-overridable)
