@@ -22,6 +22,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/0x-70da/mcplens/internal/cost"
 	"github.com/0x-70da/mcplens/internal/store"
 )
 
@@ -32,10 +33,19 @@ const cookieName = "mcplens_token"
 
 // Server is the dashboard HTTP server.
 type Server struct {
-	store  *store.Store
-	token  string
-	logger *slog.Logger
-	tmpl   *template.Template
+	store   *store.Store
+	token   string
+	logger  *slog.Logger
+	tmpl    *template.Template
+	pricing *cost.Pricing
+	budget  float64
+}
+
+// SetCost enables the cost page with pricing and an optional monthly
+// budget (0 = no budget view).
+func (s *Server) SetCost(pricing *cost.Pricing, budgetMonthlyUSD float64) {
+	s.pricing = pricing
+	s.budget = budgetMonthlyUSD
 }
 
 // New creates a dashboard server. token guards every request (cookie or
@@ -43,6 +53,7 @@ type Server struct {
 func New(st *store.Store, token string, logger *slog.Logger) (*Server, error) {
 	tmpl, err := template.New("").Funcs(template.FuncMap{
 		"prettyJSON": prettyJSON,
+		"usd":        cost.FormatUSD,
 		"latency": func(ev store.StoredEvent) string {
 			if ev.LatencyMs == nil {
 				return "-"
@@ -84,6 +95,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sessions", s.handleSessions)
 	mux.HandleFunc("GET /sessions/{id}", s.handleSessionDetail)
 	mux.HandleFunc("GET /stats", s.handleStats)
+	mux.HandleFunc("GET /cost", s.handleCost)
 	mux.HandleFunc("GET /stream", s.handleStream)
 	mux.Handle("GET /static/", http.FileServerFS(assets))
 	return s.security(mux)
@@ -154,6 +166,7 @@ type pageData struct {
 	Sessions []store.Session
 	Event    *store.StoredEvent
 	Stats    *store.Stats
+	Cost     *costPage
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, data pageData) {
@@ -255,6 +268,54 @@ func (s *Server) handleSessionDetail(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "session.html", pageData{
 		Title: "Session", Session: &sess, Events: events, Filter: filter, NextID: nextID(events),
 	})
+}
+
+type costPage struct {
+	Report    *cost.Report
+	Overhead  []cost.Overhead
+	Largest   []cost.LargestResult
+	BudgetUSD float64
+	MonthUSD  float64
+	BudgetPct float64
+	Pricing   string
+}
+
+func (s *Server) handleCost(w http.ResponseWriter, r *http.Request) {
+	pricing := s.pricing
+	if pricing == nil {
+		var err error
+		pricing, err = cost.Load("")
+		if err != nil {
+			s.fail(w, err)
+			return
+		}
+	}
+	now := time.Now()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	rep, err := cost.BuildReport(r.Context(), s.store, pricing, monthStart)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	overhead, err := cost.ToolOverhead(r.Context(), s.store)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	largest, err := cost.LargestToolResults(r.Context(), s.store, monthStart, 20)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	page := &costPage{
+		Report: rep, Overhead: overhead, Largest: largest,
+		BudgetUSD: s.budget, MonthUSD: rep.TotalUSD,
+		Pricing: pricing.Source + " (verified " + pricing.Verified + ")",
+	}
+	if s.budget > 0 {
+		page.BudgetPct = 100 * rep.TotalUSD / s.budget
+	}
+	s.render(w, "cost.html", pageData{Title: "Cost", Cost: page})
 }
 
 func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {

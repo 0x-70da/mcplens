@@ -1,0 +1,27 @@
+{{template "head" .}}
+<h1>Cost <span class="muted">(this month)</span></h1>
+<p><strong>{{usd .Cost.MonthUSD}}</strong> across {{.Cost.Report.Requests}} priced requests
+· {{.Cost.Report.TotalUsage.Input}} input / {{.Cost.Report.TotalUsage.Output}} output /
+{{.Cost.Report.TotalUsage.CacheRead}} cache-read / {{.Cost.Report.TotalUsage.CacheWrite}} cache-write tokens
+{{if .Cost.Report.Unknown}}· {{.Cost.Report.Unknown}} requests with unknown model pricing (tokens only){{end}}</p>
+{{if .Cost.BudgetUSD}}<p>Budget: {{usd .Cost.MonthUSD}} of {{usd .Cost.BudgetUSD}} ({{printf "%.0f" .Cost.BudgetPct}}%)</p>
+<div class="budget"><div style="width:{{printf "%.0f" .Cost.BudgetPct}}%"></div></div>{{end}}
+<h2>By model</h2>
+<table><thead><tr><th>Model</th><th>Requests</th><th>Input</th><th>Output</th><th>Cost</th></tr></thead><tbody>
+{{range .Cost.Report.ByModel}}<tr><td class="method">{{.Key}}</td><td>{{.Count}}</td><td>{{.Usage.Input}}</td><td>{{.Usage.Output}}</td><td>{{if .Known}}{{usd .CostUSD}}{{else}}unknown{{end}}</td></tr>{{end}}
+</tbody></table>
+<h2>By day</h2>
+<table><thead><tr><th>Day</th><th>Requests</th><th>Cost</th></tr></thead><tbody>
+{{range .Cost.Report.ByDay}}<tr><td>{{.Key}}</td><td>{{.Count}}</td><td>{{usd .CostUSD}}</td></tr>{{end}}
+</tbody></table>
+<h2>Tool-definition overhead <span class="muted">(estimated, paid on every request)</span></h2>
+<table><thead><tr><th>Server</th><th>Tools</th><th>~Tokens/request</th></tr></thead><tbody>
+{{range .Cost.Overhead}}<tr><td class="method">{{.Server}}</td><td>{{.Tools}}</td><td>~{{.EstTokens}}</td></tr>{{end}}
+</tbody></table>
+<h2>Largest tool results <span class="muted">(estimated tokens added to context)</span></h2>
+<table><thead><tr><th>Server</th><th>~Tokens</th><th>When</th></tr></thead><tbody>
+{{range .Cost.Largest}}<tr><td class="method">{{.Server}}</td><td>~{{.EstTokens}}</td><td>{{.Time}}</td></tr>{{end}}
+</tbody></table>
+<p class="muted">Pricing: {{.Cost.Pricing}}. Override with pricing.yaml in the config dir.
+Token estimates are size/4 approximations.</p>
+{{template "foot" .}}

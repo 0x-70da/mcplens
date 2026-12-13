@@ -332,3 +332,73 @@ func (s *Store) ListServers(ctx context.Context) ([]string, error) {
 	}
 	return names, nil
 }
+
+// UsageRow is one priced-usage event for cost reporting.
+type UsageRow struct {
+	Time      string
+	SessionID string
+	Provider  string
+	Model     string
+	UsageJSON string
+	Server    string
+}
+
+// UsageEvents returns events carrying provider usage since cutoff.
+func (s *Store) UsageEvents(ctx context.Context, since time.Time) ([]UsageRow, error) {
+	rows, err := s.queries.UsageEvents(ctx, formatTime(since))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]UsageRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, UsageRow{
+			Time: r.Time, SessionID: r.SessionID, Provider: r.Provider.String,
+			Model: r.Model.String, UsageJSON: r.UsageJson.String, Server: r.ServerName,
+		})
+	}
+	return out, nil
+}
+
+// ToolsListRow is the latest tools/list response for one server.
+type ToolsListRow struct {
+	Server    string
+	SizeBytes int64
+	Time      string
+	Payload   string
+}
+
+// LatestToolsList returns latest tools/list per server.
+func (s *Store) LatestToolsList(ctx context.Context) ([]ToolsListRow, error) {
+	rows, err := s.queries.LatestToolsList(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ToolsListRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ToolsListRow{r.ServerName, r.SizeBytes, r.Time, r.Payload})
+	}
+	return out, nil
+}
+
+// ToolResultRow is one large tools/call result.
+type ToolResultRow struct {
+	ID        int64
+	Time      string
+	Server    string
+	SizeBytes int64
+}
+
+// LargestToolResults returns biggest tools/call results since cutoff.
+func (s *Store) LargestToolResults(ctx context.Context, since time.Time, limit int) ([]ToolResultRow, error) {
+	rows, err := s.queries.LargestToolResults(ctx, sqlcgen.LargestToolResultsParams{
+		Time: formatTime(since), Limit: int64(limit),
+	})
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ToolResultRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ToolResultRow{r.ID, r.Time, r.ServerName, r.SizeBytes})
+	}
+	return out, nil
+}

@@ -54,3 +54,5 @@ summary { cursor: pointer; font-weight: 600; margin-bottom: .5rem; }
   table { font-size: .82rem; }
   th:nth-child(2), td:nth-child(2) { display: none; }
 }
+.budget { height: 8px; background: var(--border, #8883); border-radius: 4px; overflow: hidden; max-width: 420px; }
+.budget > div { height: 100%; background: var(--accent, #4c8dff); }

@@ -179,6 +179,56 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 	return err
 }
 
+const largestToolResults = `-- name: LargestToolResults :many
+SELECT e.id, e.time, s.name AS server_name, e.size_bytes
+FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE e.method = 'tools/call' AND e.direction = 's2c' AND e.time >= ?
+ORDER BY e.size_bytes DESC
+LIMIT ?
+`
+
+type LargestToolResultsParams struct {
+	Time  string
+	Limit int64
+}
+
+type LargestToolResultsRow struct {
+	ID         int64
+	Time       string
+	ServerName string
+	SizeBytes  int64
+}
+
+func (q *Queries) LargestToolResults(ctx context.Context, arg LargestToolResultsParams) ([]LargestToolResultsRow, error) {
+	rows, err := q.db.QueryContext(ctx, largestToolResults, arg.Time, arg.Limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LargestToolResultsRow{}
+	for rows.Next() {
+		var i LargestToolResultsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Time,
+			&i.ServerName,
+			&i.SizeBytes,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const latenciesSince = `-- name: LatenciesSince :many
 SELECT latency_ms FROM events
 WHERE latency_ms IS NOT NULL
@@ -204,6 +254,54 @@ func (q *Queries) LatenciesSince(ctx context.Context, arg LatenciesSinceParams) 
 			return nil, err
 		}
 		items = append(items, latency_ms)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const latestToolsList = `-- name: LatestToolsList :many
+SELECT s.name AS server_name, e.size_bytes, e.time, e.payload
+FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE e.method = 'tools/list' AND e.direction = 's2c'
+  AND e.id = (SELECT MAX(e2.id) FROM events e2
+              JOIN sessions ses2 ON ses2.id = e2.session_id
+              WHERE ses2.server_id = ses.server_id
+                AND e2.method = 'tools/list' AND e2.direction = 's2c')
+ORDER BY e.size_bytes DESC
+`
+
+type LatestToolsListRow struct {
+	ServerName string
+	SizeBytes  int64
+	Time       string
+	Payload    string
+}
+
+func (q *Queries) LatestToolsList(ctx context.Context) ([]LatestToolsListRow, error) {
+	rows, err := q.db.QueryContext(ctx, latestToolsList)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []LatestToolsListRow{}
+	for rows.Next() {
+		var i LatestToolsListRow
+		if err := rows.Scan(
+			&i.ServerName,
+			&i.SizeBytes,
+			&i.Time,
+			&i.Payload,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -696,4 +794,52 @@ func (q *Queries) UpsertServer(ctx context.Context, arg UpsertServerParams) (int
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const usageEvents = `-- name: UsageEvents :many
+SELECT e.time, e.session_id, e.provider, e.model, e.usage_json, s.name AS server_name
+FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE e.usage_json IS NOT NULL AND e.time >= ?
+ORDER BY e.time
+`
+
+type UsageEventsRow struct {
+	Time       string
+	SessionID  string
+	Provider   sql.NullString
+	Model      sql.NullString
+	UsageJson  sql.NullString
+	ServerName string
+}
+
+func (q *Queries) UsageEvents(ctx context.Context, time string) ([]UsageEventsRow, error) {
+	rows, err := q.db.QueryContext(ctx, usageEvents, time)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []UsageEventsRow{}
+	for rows.Next() {
+		var i UsageEventsRow
+		if err := rows.Scan(
+			&i.Time,
+			&i.SessionID,
+			&i.Provider,
+			&i.Model,
+			&i.UsageJson,
+			&i.ServerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

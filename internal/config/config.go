@@ -35,17 +35,21 @@ type Config struct {
 	// RetentionDays deletes captured events older than this many days on
 	// wrap startup; 0 keeps history forever.
 	RetentionDays int
+	// BudgetMonthlyUSD is the optional monthly spend budget shown in
+	// the dashboard; 0 disables the budget view.
+	BudgetMonthlyUSD float64
 }
 
 // flatConfig mirrors Config with flat koanf keys for unmarshalling.
 type flatConfig struct {
-	LogLevel      string `koanf:"log.level"`
-	LogFormat     string `koanf:"log.format"`
-	DataDir       string `koanf:"data_dir"`
-	ConfigDir     string `koanf:"config_dir"`
-	CacheDir      string `koanf:"cache_dir"`
-	ConfigFile    string `koanf:"config_file"`
-	RetentionDays int    `koanf:"retention_days"`
+	LogLevel         string  `koanf:"log.level"`
+	LogFormat        string  `koanf:"log.format"`
+	DataDir          string  `koanf:"data_dir"`
+	ConfigDir        string  `koanf:"config_dir"`
+	CacheDir         string  `koanf:"cache_dir"`
+	ConfigFile       string  `koanf:"config_file"`
+	RetentionDays    int     `koanf:"retention_days"`
+	BudgetMonthlyUSD float64 `koanf:"budget_monthly_usd"`
 }
 
 // Paths holds the OS-standard directories mcplens uses.
@@ -166,12 +170,13 @@ func load(paths Paths, configFile string, flags *pflag.FlagSet, getenv func(stri
 		return Config{}, fmt.Errorf("config: decode: %w", err)
 	}
 	cfg := Config{
-		Log:           LogConfig{Level: strings.ToLower(flat.LogLevel), Format: strings.ToLower(flat.LogFormat)},
-		DataDir:       flat.DataDir,
-		ConfigDir:     flat.ConfigDir,
-		CacheDir:      flat.CacheDir,
-		ConfigFile:    resolvedFile,
-		RetentionDays: flat.RetentionDays,
+		Log:              LogConfig{Level: strings.ToLower(flat.LogLevel), Format: strings.ToLower(flat.LogFormat)},
+		DataDir:          flat.DataDir,
+		ConfigDir:        flat.ConfigDir,
+		CacheDir:         flat.CacheDir,
+		ConfigFile:       resolvedFile,
+		RetentionDays:    flat.RetentionDays,
+		BudgetMonthlyUSD: flat.BudgetMonthlyUSD,
 	}
 	if err := cfg.validate(); err != nil {
 		return Config{}, err
@@ -250,6 +255,9 @@ func (c Config) validate() error {
 	}
 	if c.CacheDir == "" {
 		return errors.New("config: cache_dir must not be empty")
+	}
+	if c.BudgetMonthlyUSD < 0 {
+		return errors.New("config: budget_monthly_usd must not be negative")
 	}
 	if c.RetentionDays < 0 {
 		return errors.New("config: retention_days must not be negative")
