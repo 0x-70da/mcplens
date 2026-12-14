@@ -13,6 +13,7 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"sync"
 	"time"
 
 	"github.com/0x-70da/mcplens/internal/capture"
@@ -39,6 +40,10 @@ type Options struct {
 	Logger *slog.Logger
 	// Env adds KEY=value entries to the child's environment.
 	Env []string
+	// Intercept, when set, inspects client->server frames. Returning
+	// blocked=true drops the frame and writes response to the client
+	// instead (policy enforcement). Nil means fully transparent.
+	Intercept func(frame []byte) (response []byte, blocked bool)
 }
 
 // Run spawns the child and forwards traffic until it exits. It returns the
@@ -84,8 +89,9 @@ func Run(ctx context.Context, opts Options) (int, error) {
 	// blocked reading client stdin after the child exits; Run does not wait
 	// for it, because a blocking stdin read cannot be interrupted portably
 	// and the process is about to exit anyway.
+	var stdoutMu sync.Mutex
 	go func() {
-		pump(opts.Stdin, childStdin, capture.ClientToServer, opts.Recorder, logger)
+		pumpIntercept(opts.Stdin, childStdin, opts, &stdoutMu, logger)
 		_ = childStdin.Close() // child may already have exited
 	}()
 	// Child -> client. Run waits for this pump so no response bytes or
@@ -93,37 +99,12 @@ func Run(ctx context.Context, opts Options) (int, error) {
 	stdoutDone := make(chan struct{})
 	go func() {
 		defer close(stdoutDone)
-		pump(childStdout, opts.Stdout, capture.ServerToClient, opts.Recorder, logger)
+		pumpLocked(childStdout, opts.Stdout, capture.ServerToClient, opts.Recorder, &stdoutMu, logger)
 	}()
 
 	waitErr := waitForChild(ctx, cmd, childStdin, opts.ShutdownTimeout, logger)
 	<-stdoutDone
 	return exitCode(cmd, waitErr), nil
-}
-
-// pump forwards frames from src to dst exactly as read, recording each one.
-// A write error stops the pump; the other direction and the child wait
-// decide the session outcome.
-func pump(src io.Reader, dst io.Writer, dir capture.Direction, recorder *capture.Recorder, logger *slog.Logger) {
-	reader := jsonrpc.NewReader(src)
-	for {
-		frame, err := reader.ReadFrame()
-		if len(frame) > 0 {
-			if recorder != nil {
-				recorder.Record(dir, frame)
-			}
-			if _, werr := dst.Write(frame); werr != nil {
-				logger.Debug("forward write failed", "direction", dir, "error", werr)
-				return
-			}
-		}
-		if err != nil {
-			if !errors.Is(err, io.EOF) {
-				logger.Debug("forward read failed", "direction", dir, "error", err)
-			}
-			return
-		}
-	}
 }
 
 // waitForChild waits for exit, enforcing clean shutdown on context
@@ -180,4 +161,57 @@ func buildCommand(ctx context.Context, argv []string) (*exec.Cmd, error) {
 	// WithoutCancel: shutdown is managed explicitly (stdin close, timeout,
 	// process-group kill), not by CommandContext's immediate Kill.
 	return exec.CommandContext(context.WithoutCancel(ctx), path, argv[1:]...), nil
+}
+
+func pumpLocked(src io.Reader, dst io.Writer, dir capture.Direction, recorder *capture.Recorder, mu *sync.Mutex, logger *slog.Logger) {
+	reader := jsonrpc.NewReader(src)
+	for {
+		frame, err := reader.ReadFrame()
+		if len(frame) > 0 {
+			if recorder != nil {
+				recorder.Record(dir, frame)
+			}
+			mu.Lock()
+			_, werr := dst.Write(frame)
+			mu.Unlock()
+			if werr != nil {
+				logger.Debug("forward write failed", "direction", dir, "error", werr)
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
+}
+
+func pumpIntercept(src io.Reader, dst io.Writer, opts Options, stdoutMu *sync.Mutex, logger *slog.Logger) {
+	reader := jsonrpc.NewReader(src)
+	for {
+		frame, err := reader.ReadFrame()
+		if len(frame) > 0 {
+			if opts.Intercept != nil {
+				if response, blocked := opts.Intercept(frame); blocked {
+					if opts.Recorder != nil {
+						opts.Recorder.Record(capture.ClientToServer, frame)
+						opts.Recorder.Record(capture.ServerToClient, response)
+					}
+					stdoutMu.Lock()
+					_, _ = opts.Stdout.Write(response)
+					stdoutMu.Unlock()
+					continue
+				}
+			}
+			if opts.Recorder != nil {
+				opts.Recorder.Record(capture.ClientToServer, frame)
+			}
+			if _, werr := dst.Write(frame); werr != nil {
+				logger.Debug("forward write failed", "error", werr)
+				return
+			}
+		}
+		if err != nil {
+			return
+		}
+	}
 }

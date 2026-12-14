@@ -21,9 +21,10 @@ import (
 
 func newWrapCmd(ctx context.Context, a *app) *cobra.Command {
 	var (
-		name            string
-		out             string
-		shutdownTimeout time.Duration
+		name             string
+		out              string
+		shutdownTimeout  time.Duration
+		approveSensitive bool
 	)
 	cmd := &cobra.Command{
 		Use:   "wrap [--name <name>] [--out <path>] -- <command> [args...]",
@@ -41,18 +42,19 @@ server, for example:
 			return nil
 		},
 		RunE: func(_ *cobra.Command, args []string) error {
-			return a.runWrap(ctx, args, name, out, shutdownTimeout)
+			return a.runWrap(ctx, args, name, out, shutdownTimeout, approveSensitive)
 		},
 	}
 	flags := cmd.Flags()
 	flags.StringVar(&name, "name", "", "server name recorded in events (default: command base name)")
 	flags.StringVar(&out, "out", "", "write JSONL capture to this file instead of the SQLite history")
+	flags.BoolVar(&approveSensitive, "approve-sensitive", false, "approve require_approval tools in policy.yaml")
 	flags.DurationVar(&shutdownTimeout, "shutdown-timeout", 5*time.Second,
 		"how long to wait for the server to exit after stdin closes before killing it")
 	return cmd
 }
 
-func (a *app) runWrap(ctx context.Context, argv []string, name, out string, shutdownTimeout time.Duration) error {
+func (a *app) runWrap(ctx context.Context, argv []string, name, out string, shutdownTimeout time.Duration, approveSensitive bool) error {
 	if name == "" {
 		name = serverName(argv[0])
 	}
@@ -83,6 +85,7 @@ func (a *app) runWrap(ctx context.Context, argv []string, name, out string, shut
 		Recorder:        recorder,
 		ShutdownTimeout: shutdownTimeout,
 		Logger:          a.logger,
+		Intercept:       a.interceptor(name, approveSensitive),
 	})
 	if err != nil {
 		return err

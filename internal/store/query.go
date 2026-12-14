@@ -432,3 +432,23 @@ func (s *Store) ListFindings(ctx context.Context, limit int) ([]FindingRow, erro
 	}
 	return out, nil
 }
+
+// ToolCallRow is one recorded tools/call request.
+type ToolCallRow struct {
+	Time    string
+	Server  string
+	Payload []byte
+}
+
+// ToolCalls returns recorded tools/call requests since cutoff.
+func (s *Store) ToolCalls(ctx context.Context, since time.Time) ([]ToolCallRow, error) {
+	rows, err := s.queries.ToolCalls(ctx, formatTime(since))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ToolCallRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, ToolCallRow{r.Time, r.ServerName, []byte(r.Payload)})
+	}
+	return out, nil
+}

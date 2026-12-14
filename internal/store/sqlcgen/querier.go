@@ -19,6 +19,7 @@ type Querier interface {
 	LargestToolResults(ctx context.Context, arg LargestToolResultsParams) ([]LargestToolResultsRow, error)
 	LatenciesSince(ctx context.Context, arg LatenciesSinceParams) ([]sql.NullFloat64, error)
 	LatestToolsList(ctx context.Context) ([]LatestToolsListRow, error)
+	LatestToolsListForServer(ctx context.Context, name string) (string, error)
 	ListEvents(ctx context.Context, arg ListEventsParams) ([]ListEventsRow, error)
 	ListEventsAfter(ctx context.Context, arg ListEventsAfterParams) ([]ListEventsAfterRow, error)
 	ListEventsPage(ctx context.Context, arg ListEventsPageParams) ([]ListEventsPageRow, error)
@@ -29,6 +30,7 @@ type Querier interface {
 	PurgeEventsBefore(ctx context.Context, time string) (int64, error)
 	PurgeSessionsBefore(ctx context.Context, startedAt string) (int64, error)
 	StatsByMethod(ctx context.Context, arg StatsByMethodParams) ([]StatsByMethodRow, error)
+	ToolCalls(ctx context.Context, time string) ([]ToolCallsRow, error)
 	UpsertServer(ctx context.Context, arg UpsertServerParams) (int64, error)
 	UsageEvents(ctx context.Context, time string) ([]UsageEventsRow, error)
 }

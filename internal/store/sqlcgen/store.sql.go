@@ -338,6 +338,21 @@ func (q *Queries) LatestToolsList(ctx context.Context) ([]LatestToolsListRow, er
 	return items, nil
 }
 
+const latestToolsListForServer = `-- name: LatestToolsListForServer :one
+SELECT e.payload FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE s.name = ? AND e.method = 'tools/list' AND e.direction = 's2c'
+ORDER BY e.id DESC LIMIT 1
+`
+
+func (q *Queries) LatestToolsListForServer(ctx context.Context, name string) (string, error) {
+	row := q.db.QueryRowContext(ctx, latestToolsListForServer, name)
+	var payload string
+	err := row.Scan(&payload)
+	return payload, err
+}
+
 const listEvents = `-- name: ListEvents :many
 SELECT
     e.id, e.session_id, e.time, e.direction, e.kind, e.method, e.rpc_id,
@@ -837,6 +852,44 @@ func (q *Queries) StatsByMethod(ctx context.Context, arg StatsByMethodParams) ([
 	for rows.Next() {
 		var i StatsByMethodRow
 		if err := rows.Scan(&i.Method, &i.Calls, &i.Errors); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const toolCalls = `-- name: ToolCalls :many
+SELECT e.time, s.name AS server_name, e.payload
+FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE e.method = 'tools/call' AND e.direction = 'c2s' AND e.time >= ?
+ORDER BY e.id
+`
+
+type ToolCallsRow struct {
+	Time       string
+	ServerName string
+	Payload    string
+}
+
+func (q *Queries) ToolCalls(ctx context.Context, time string) ([]ToolCallsRow, error) {
+	rows, err := q.db.QueryContext(ctx, toolCalls, time)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ToolCallsRow{}
+	for rows.Next() {
+		var i ToolCallsRow
+		if err := rows.Scan(&i.Time, &i.ServerName, &i.Payload); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

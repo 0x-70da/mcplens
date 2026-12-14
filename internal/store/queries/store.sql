@@ -171,3 +171,18 @@ JOIN sessions ses ON ses.id = e.session_id
 JOIN servers s ON s.id = ses.server_id
 ORDER BY f.id DESC
 LIMIT ?;
+
+-- name: ToolCalls :many
+SELECT e.time, s.name AS server_name, e.payload
+FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE e.method = 'tools/call' AND e.direction = 'c2s' AND e.time >= ?
+ORDER BY e.id;
+
+-- name: LatestToolsListForServer :one
+SELECT e.payload FROM events e
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+WHERE s.name = ? AND e.method = 'tools/list' AND e.direction = 's2c'
+ORDER BY e.id DESC LIMIT 1;

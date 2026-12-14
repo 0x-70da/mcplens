@@ -305,12 +305,12 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 **DoD:** a fake key placed in a prompt is flagged and masked in storage; benchmark within budget.
 
 ### MVP 7 — Policies and tool pinning
-- [ ] `policy.yaml` schema: allow/deny tools per server, argument constraints, rate limits, token/cost budgets, finding actions
-- [ ] Enforce on `tools/call`: return a proper JSON-RPC error when blocked; log the decision
-- [ ] **Tool pinning:** hash each server's `tools/list`; alert (or block) when a tool description/schema changes, plus basic prompt-injection heuristics on tool descriptions
-- [ ] `mcplens policy check`, `mcplens policy test` (dry-run against recorded events)
-- [ ] Optional human approval for sensitive tools (terminal/dashboard)
-- [ ] Tests: table-driven policy tests, replay tests from recorded sessions
+- [x] `policy.yaml` schema: allow/deny tools per server, argument constraints, rate limits, token/cost budgets, finding actions
+- [x] Enforce on `tools/call`: return a proper JSON-RPC error when blocked; log the decision
+- [x] **Tool pinning:** hash each server's `tools/list`; alert (or block) when a tool description/schema changes, plus basic prompt-injection heuristics on tool descriptions
+- [x] `mcplens policy check`, `mcplens policy test` (dry-run against recorded events)
+- [x] Optional human approval for sensitive tools (terminal/dashboard)
+- [x] Tests: table-driven policy tests, replay tests from recorded sessions
 
 **DoD:** a denied tool call is blocked and visible in the dashboard; a changed tool description triggers an alert.
 
