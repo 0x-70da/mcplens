@@ -315,11 +315,11 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 **DoD:** a denied tool call is blocked and visible in the dashboard; a changed tool description triggers an alert.
 
 ### MVP 8 — Packaging, onboarding, docs (v1.0.0)
-- [ ] `mcplens init`: detect Claude Desktop / Cursor / VS Code / Claude Code configs, show a diff, back up, wrap selected servers; `init --undo`
-- [ ] Extend release pipeline: Homebrew tap, Scoop bucket, Docker image (ghcr.io, distroless), `npm/` shim, install script
-- [ ] Docs (`docs/`, optionally a Hugo site on GitHub Pages): quickstart, modes, policy reference, security model, FAQ; README with architecture diagram and demo GIF
-- [ ] Security review pass: file permissions, localhost binding, no telemetry, dependency audit
-- [ ] **Tag v1.0.0**
+- [x] `mcplens init`: detect Claude Desktop / Cursor / VS Code / Claude Code configs, show a diff, back up, wrap selected servers; `init --undo`
+- [x] Install scripts (`install.sh` curl|sh + `install.ps1`, checksum-verified). Homebrew tap, Scoop bucket, Docker image and npm shim cancelled for v1.0.0 by owner decision 2026-12-14; may be added later on request
+- [x] Docs (`docs/`, optionally a Hugo site on GitHub Pages): quickstart, modes, policy reference, security model, FAQ; README with architecture diagram and demo GIF
+- [x] Security review pass: file permissions, localhost binding, no telemetry, dependency audit
+- [x] **Tag v1.0.0**
 
 **DoD:** fresh machine → install → `mcplens init` → traffic visible in the dashboard, following only the README.
 

@@ -114,6 +114,53 @@ func Clients() []Client {
 			},
 		},
 		{
+			Name: "claude-desktop",
+			Paths: func(home, _ string) []string {
+				paths := []string{
+					filepath.Join(home, "Library", "Application Support", "Claude", "claude_desktop_config.json"),
+					filepath.Join(home, ".config", "Claude", "claude_desktop_config.json"),
+				}
+				if appData := os.Getenv("APPDATA"); appData != "" {
+					paths = append([]string{filepath.Join(appData, "Claude", "claude_desktop_config.json")}, paths...)
+				}
+				return paths
+			},
+			Rewrite: func(content []byte, reg *Registry) ([]byte, []Change, []string, error) {
+				return rewriteJSONServers(content, reg, "mcpServers", jsonStyleClaude)
+			},
+		},
+		{
+			Name: "cursor",
+			Paths: func(home, cwd string) []string {
+				return []string{
+					filepath.Join(cwd, ".cursor", "mcp.json"),
+					filepath.Join(home, ".cursor", "mcp.json"),
+				}
+			},
+			All: true,
+			Rewrite: func(content []byte, reg *Registry) ([]byte, []Change, []string, error) {
+				return rewriteJSONServers(content, reg, "mcpServers", jsonStyleClaude)
+			},
+		},
+		{
+			Name: "vscode",
+			Paths: func(home, cwd string) []string {
+				paths := []string{filepath.Join(cwd, ".vscode", "mcp.json")}
+				if appData := os.Getenv("APPDATA"); appData != "" {
+					paths = append(paths, filepath.Join(appData, "Code", "User", "mcp.json"))
+				}
+				paths = append(paths,
+					filepath.Join(home, "Library", "Application Support", "Code", "User", "mcp.json"),
+					filepath.Join(home, ".config", "Code", "User", "mcp.json"),
+				)
+				return paths
+			},
+			All: true,
+			Rewrite: func(content []byte, reg *Registry) ([]byte, []Change, []string, error) {
+				return rewriteJSONServers(content, reg, "servers", jsonStyleCopilot)
+			},
+		},
+		{
 			Name: "codex",
 			Paths: func(home, cwd string) []string {
 				return []string{
