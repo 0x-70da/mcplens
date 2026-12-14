@@ -21,6 +21,7 @@ import (
 
 	"github.com/0x-70da/mcplens/internal/capture"
 	"github.com/0x-70da/mcplens/internal/detect"
+	"github.com/0x-70da/mcplens/internal/policy"
 	"github.com/0x-70da/mcplens/internal/store/sqlcgen"
 )
 
@@ -176,9 +177,32 @@ func (s *Store) InsertEvents(ctx context.Context, events []capture.Event) error 
 			if s.detectMode == "redact-in-logs" || s.detectMode == "block" {
 				ev.Payload = detect.Redact(ev.Payload, findings)
 			}
+			var prevToolsList string
+			if ev.Method == "tools/list" && string(ev.Direction) == "s2c" {
+				prevToolsList, _ = q.LatestToolsListForServer(ctx, ev.ServerName)
+			}
 			id, err := q.InsertEvent(ctx, eventParams(ev))
 			if err != nil {
 				return err
+			}
+			// Tool pinning: alert when tools/list changed vs previous.
+			if ev.Method == "tools/list" && string(ev.Direction) == "s2c" {
+				if hash, tools, ok := policy.ToolsListHash(ev.Payload); ok {
+					if prevToolsList != "" {
+						if prevHash, _, ok := policy.ToolsListHash([]byte(prevToolsList)); ok && prevHash != hash {
+							findings = append(findings, detect.Finding{
+								RuleID: "tool-definition-changed", Severity: detect.Medium,
+								Preview: ev.ServerName + " tools/list changed",
+							})
+						}
+					}
+					for _, suspect := range policy.InjectionSuspects(tools) {
+						findings = append(findings, detect.Finding{
+							RuleID: "tool-description-injection", Severity: detect.Medium,
+							Preview: ev.ServerName + "/" + suspect,
+						})
+					}
+				}
 			}
 			for _, f := range findings {
 				if err := q.InsertFinding(ctx, sqlcgen.InsertFindingParams{

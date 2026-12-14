@@ -10,11 +10,11 @@ in a local dashboard, warns about leaks, and can enforce rules.
 Captured traffic contains secrets and private data, so it **stays local**:
 no telemetry, and no network calls except the proxied traffic itself.
 
-> Status: **MVP 6 (secret/PII detection, v0.6.0)**; latest release
+> Status: **MVP 7 (policies and tool pinning, v0.7.0)**; latest release
 > v0.4.2. `mcplens up` wires your MCP clients temporarily, runs the
 > dashboard, MCP gateway and LLM proxy in one process, and
 > `wrap`/`proxy`/`llm` record traffic into a shared local SQLite
-> history with token/cost reporting and secret/PII findings. See
+> history with token/cost reporting, secret/PII findings and policy enforcement. See
 > [PLAN.md](PLAN.md) for the full roadmap. Versions follow the MVP number:
 > MVP n is `v0.n.0`, the final MVP 8 is `v1.0.0`.
 
@@ -63,6 +63,32 @@ Findings appear on the dashboard **Findings** page with masked
 previews (raw values are never stored in findings). Set
 `detect_mode` in config: `log-only` (default), `redact-in-logs`
 (stored payloads masked), or `block` (enforcement lands in MVP 7).
+
+## Policies and tool pinning
+
+Optional `policy.yaml` in the config dir (no file = allow everything):
+
+```yaml
+version: 1
+finding_action: block-high   # allow | redact | block-high
+tool_pinning: alert          # alert | block | off
+servers:
+  filesystem:
+    deny: [write_file]
+    require_approval: [delete_file]   # needs wrap --approve-sensitive
+    arg_deny:
+      read_file: ['/etc/']
+    rate_limit_per_min: 60
+  "*":
+    deny: [exec]
+```
+
+Blocked `tools/call`s get a proper JSON-RPC error and are recorded.
+`mcplens policy check` validates the file; `mcplens policy test`
+dry-runs it against recorded calls. Each server's `tools/list` is
+hashed: a changed tool definition (or injection-looking description)
+raises a Findings alert. `detect_mode: block` now really blocks tool
+calls containing high-severity secrets.
 
 ## Usage: wrap a stdio MCP server
 
