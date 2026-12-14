@@ -18,7 +18,11 @@ import (
 )
 
 func (a *app) openStore(ctx context.Context) (*store.Store, error) {
-	return store.Open(ctx, a.dbPath())
+	st, err := store.Open(ctx, a.dbPath())
+	if err == nil {
+		st.SetDetectMode(a.cfg.DetectMode)
+	}
+	return st, err
 }
 
 // parseSince accepts durations like 24h/30m and day counts like 7d.

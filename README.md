@@ -10,10 +10,11 @@ in a local dashboard, warns about leaks, and can enforce rules.
 Captured traffic contains secrets and private data, so it **stays local**:
 no telemetry, and no network calls except the proxied traffic itself.
 
-> Status: **MVP 4 + onboarding (v0.4.1)** — `mcplens setup all` wires your
-> MCP clients through mcplens, `mcplens up` runs the dashboard, MCP gateway
-> and LLM proxy in one process, and `wrap`/`proxy`/`llm` record traffic
-> into a shared local SQLite history. See
+> Status: **MVP 6 (secret/PII detection, v0.6.0)**; latest release
+> v0.4.2. `mcplens up` wires your MCP clients temporarily, runs the
+> dashboard, MCP gateway and LLM proxy in one process, and
+> `wrap`/`proxy`/`llm` record traffic into a shared local SQLite
+> history with token/cost reporting and secret/PII findings. See
 > [PLAN.md](PLAN.md) for the full roadmap. Versions follow the MVP number:
 > MVP n is `v0.n.0`, the final MVP 8 is `v1.0.0`.
 
@@ -42,6 +43,26 @@ configs exactly; `--dry-run` previews without writing. OAuth remote
 servers (e.g. GitHub) are skipped by setup, since their auth discovery
 breaks via a gateway URL. Captured traffic stays in the dashboard
 history after either mode ends.
+
+## Tokens and cost
+
+`mcplens stats` and the dashboard **Cost** page price every LLM
+request that passed through mcplens (per model/day/session), show
+tool-definition overhead per MCP server (~tokens added to every
+request) and the largest tool results. Pricing is **built into the
+binary** (dated Anthropic + OpenAI snapshot) — no file needed.
+Optionally drop your own `pricing.yaml` in the config dir to override
+rates or add models; unknown models show tokens with unknown cost.
+Set `budget_monthly_usd` in config for a budget bar.
+
+## Secret and PII detection
+
+Captured payloads are scanned locally for cloud/API keys, private
+keys, JWTs, connection strings, emails, phone numbers and cards.
+Findings appear on the dashboard **Findings** page with masked
+previews (raw values are never stored in findings). Set
+`detect_mode` in config: `log-only` (default), `redact-in-logs`
+(stored payloads masked), or `block` (enforcement lands in MVP 7).
 
 ## Usage: wrap a stdio MCP server
 

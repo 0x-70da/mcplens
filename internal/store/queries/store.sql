@@ -13,12 +13,12 @@ VALUES (?, ?, ?, ?);
 -- name: EndSession :exec
 UPDATE sessions SET ended_at = ? WHERE id = ?;
 
--- name: InsertEvent :exec
+-- name: InsertEvent :one
 INSERT INTO events (
     session_id, time, direction, kind, method, rpc_id,
     latency_ms, size_bytes, payload, error,
     provider, model, status_code, usage_json
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id;
 
 -- name: ListEvents :many
 SELECT
@@ -156,4 +156,18 @@ JOIN sessions ses ON ses.id = e.session_id
 JOIN servers s ON s.id = ses.server_id
 WHERE e.method = 'tools/call' AND e.direction = 's2c' AND e.time >= ?
 ORDER BY e.size_bytes DESC
+LIMIT ?;
+
+-- name: InsertFinding :exec
+INSERT INTO findings (event_id, time, rule_id, severity, preview)
+VALUES (?, ?, ?, ?, ?);
+
+-- name: ListFindings :many
+SELECT f.id, f.event_id, f.time, f.rule_id, f.severity, f.preview,
+       s.name AS server_name, e.method, e.direction
+FROM findings f
+JOIN events e ON e.id = f.event_id
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+ORDER BY f.id DESC
 LIMIT ?;

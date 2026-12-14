@@ -26,6 +26,15 @@ type Event struct {
 	UsageJson  sql.NullString
 }
 
+type Finding struct {
+	ID       int64
+	EventID  int64
+	Time     string
+	RuleID   string
+	Severity string
+	Preview  string
+}
+
 type Server struct {
 	ID        int64
 	Name      string

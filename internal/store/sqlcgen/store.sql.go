@@ -112,12 +112,12 @@ func (q *Queries) GetSession(ctx context.Context, id string) (GetSessionRow, err
 	return i, err
 }
 
-const insertEvent = `-- name: InsertEvent :exec
+const insertEvent = `-- name: InsertEvent :one
 INSERT INTO events (
     session_id, time, direction, kind, method, rpc_id,
     latency_ms, size_bytes, payload, error,
     provider, model, status_code, usage_json
-) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
 `
 
 type InsertEventParams struct {
@@ -137,8 +137,8 @@ type InsertEventParams struct {
 	UsageJson  sql.NullString
 }
 
-func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error {
-	_, err := q.db.ExecContext(ctx, insertEvent,
+func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, insertEvent,
 		arg.SessionID,
 		arg.Time,
 		arg.Direction,
@@ -153,6 +153,32 @@ func (q *Queries) InsertEvent(ctx context.Context, arg InsertEventParams) error 
 		arg.Model,
 		arg.StatusCode,
 		arg.UsageJson,
+	)
+	var id int64
+	err := row.Scan(&id)
+	return id, err
+}
+
+const insertFinding = `-- name: InsertFinding :exec
+INSERT INTO findings (event_id, time, rule_id, severity, preview)
+VALUES (?, ?, ?, ?, ?)
+`
+
+type InsertFindingParams struct {
+	EventID  int64
+	Time     string
+	RuleID   string
+	Severity string
+	Preview  string
+}
+
+func (q *Queries) InsertFinding(ctx context.Context, arg InsertFindingParams) error {
+	_, err := q.db.ExecContext(ctx, insertFinding,
+		arg.EventID,
+		arg.Time,
+		arg.RuleID,
+		arg.Severity,
+		arg.Preview,
 	)
 	return err
 }
@@ -593,6 +619,62 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 			&i.StatusCode,
 			&i.UsageJson,
 			&i.ServerName,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listFindings = `-- name: ListFindings :many
+SELECT f.id, f.event_id, f.time, f.rule_id, f.severity, f.preview,
+       s.name AS server_name, e.method, e.direction
+FROM findings f
+JOIN events e ON e.id = f.event_id
+JOIN sessions ses ON ses.id = e.session_id
+JOIN servers s ON s.id = ses.server_id
+ORDER BY f.id DESC
+LIMIT ?
+`
+
+type ListFindingsRow struct {
+	ID         int64
+	EventID    int64
+	Time       string
+	RuleID     string
+	Severity   string
+	Preview    string
+	ServerName string
+	Method     string
+	Direction  string
+}
+
+func (q *Queries) ListFindings(ctx context.Context, limit int64) ([]ListFindingsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listFindings, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListFindingsRow{}
+	for rows.Next() {
+		var i ListFindingsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.EventID,
+			&i.Time,
+			&i.RuleID,
+			&i.Severity,
+			&i.Preview,
+			&i.ServerName,
+			&i.Method,
+			&i.Direction,
 		); err != nil {
 			return nil, err
 		}
