@@ -10,8 +10,7 @@ in a local dashboard, warns about leaks, and can enforce rules.
 Captured traffic contains secrets and private data, so it **stays local**:
 no telemetry, and no network calls except the proxied traffic itself.
 
-> Status: **MVP 7 (policies and tool pinning, v0.7.0)**; latest release
-> v0.4.2. `mcplens up` wires your MCP clients temporarily, runs the
+> Status: **v1.0.0**. `mcplens up` wires your MCP clients temporarily, runs the
 > dashboard, MCP gateway and LLM proxy in one process, and
 > `wrap`/`proxy`/`llm` record traffic into a shared local SQLite
 > history with token/cost reporting, secret/PII findings and policy enforcement. See
@@ -62,7 +61,7 @@ keys, JWTs, connection strings, emails, phone numbers and cards.
 Findings appear on the dashboard **Findings** page with masked
 previews (raw values are never stored in findings). Set
 `detect_mode` in config: `log-only` (default), `redact-in-logs`
-(stored payloads masked), or `block` (enforcement lands in MVP 7).
+(stored payloads masked), or `block` (blocks tool calls with high-severity secrets).
 
 ## Policies and tool pinning
 
@@ -153,7 +152,6 @@ Point a client at the LLM proxy with `ANTHROPIC_BASE_URL=http://127.0.0.1:7779`
 or `OPENAI_BASE_URL=http://127.0.0.1:7779/v1`. Auth headers are forwarded
 upstream and never stored. Model, usage and stop reason are recorded.
 
-Planned: `mcplens policy check policy.yaml` (MVP 7).
 
 Three ways to put it in the path of traffic: a **stdio wrapper** for local MCP
 servers, an **HTTP reverse proxy** for remote MCP servers, and an **LLM API
@@ -161,18 +159,35 @@ proxy** via base-URL override. No TLS interception.
 
 ## Install
 
-Download a binary for your OS from the
-[GitHub Releases](https://github.com/0x-70da/mcplens/releases) page
-(checksums, SBOMs and a cosign signature of the checksum file are attached),
-or build from source with Go 1.26 or newer:
+Linux/macOS:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/0x-70da/mcplens/main/install.sh | sh
+```
+
+Windows PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/0x-70da/mcplens/main/install.ps1 | iex
+```
+
+Both verify the release checksum before installing. Or download a
+binary from [GitHub Releases](https://github.com/0x-70da/mcplens/releases)
+(checksums, SBOMs, cosign signature attached), or build from source
+with Go 1.26+:
 
 ```bash
 go install github.com/0x-70da/mcplens/cmd/mcplens@latest
 mcplens version
 ```
 
-Release binaries, Homebrew/Scoop, Docker and an npm shim arrive with later
-MVPs (see PLAN.md).
+Then: `mcplens up` (temporary, restores configs on Ctrl+C) or
+`mcplens init` + `mcplens autostart` (permanent). Supported clients:
+OpenCode, Claude Code, Claude Desktop, Cursor, VS Code, Codex,
+Copilot, and T3 Code (via `mcplens setup t3`).
+
+Docs: [security model](docs/security.md) · [FAQ](docs/faq.md) ·
+[PLAN.md](PLAN.md)
 
 ## Configuration
 

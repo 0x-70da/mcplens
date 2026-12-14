@@ -32,7 +32,7 @@ func newSetupCmd(_ context.Context, a *app) *cobra.Command {
 		undo   bool
 	)
 	cmd := &cobra.Command{
-		Use:   "setup [opencode|claude|codex|copilot|t3|all]",
+		Use:   "setup [opencode|claude|claude-desktop|cursor|vscode|codex|copilot|t3|all]",
 		Short: "Wire your MCP clients through mcplens automatically",
 		Long: `setup finds a client's MCP configuration and rewrites it so traffic
 flows through mcplens: local servers get wrapped, remote servers point
@@ -66,7 +66,7 @@ After setup, run "mcplens up" and use your clients normally.`,
 				}
 			}
 			if len(clients) == 0 {
-				return fmt.Errorf("unknown client %q (opencode, claude, codex, copilot, t3, all)", target)
+				return fmt.Errorf("unknown client %q (opencode, claude, claude-desktop, cursor, vscode, codex, copilot, t3, all)", target)
 			}
 			if undo {
 				for _, c := range clients {
@@ -384,4 +384,13 @@ func (a *app) applySetupAll() (func(), error) {
 			}
 		}
 	}, nil
+}
+
+// newInitCmd is `mcplens init` = setup all (plan name for onboarding).
+func newInitCmd(ctx context.Context, a *app) *cobra.Command {
+	cmd := newSetupCmd(ctx, a)
+	cmd.Use = "init"
+	cmd.Short = "Detect MCP clients and wire them through mcplens (setup all)"
+	cmd.Long = "init detects OpenCode, Claude Code, Claude Desktop, Cursor, VS Code,\nCodex and Copilot configs, shows the changes, backs up, and rewrites.\ninit --undo restores originals; --dry-run previews."
+	return cmd
 }
