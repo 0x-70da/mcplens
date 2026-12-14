@@ -96,6 +96,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /sessions/{id}", s.handleSessionDetail)
 	mux.HandleFunc("GET /stats", s.handleStats)
 	mux.HandleFunc("GET /cost", s.handleCost)
+	mux.HandleFunc("GET /findings", s.handleFindings)
 	mux.HandleFunc("GET /stream", s.handleStream)
 	mux.Handle("GET /static/", http.FileServerFS(assets))
 	return s.security(mux)
@@ -167,6 +168,7 @@ type pageData struct {
 	Event    *store.StoredEvent
 	Stats    *store.Stats
 	Cost     *costPage
+	Findings []store.FindingRow
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, data pageData) {
@@ -316,6 +318,15 @@ func (s *Server) handleCost(w http.ResponseWriter, r *http.Request) {
 		page.BudgetPct = 100 * rep.TotalUSD / s.budget
 	}
 	s.render(w, "cost.html", pageData{Title: "Cost", Cost: page})
+}
+
+func (s *Server) handleFindings(w http.ResponseWriter, r *http.Request) {
+	findings, err := s.store.ListFindings(r.Context(), 200)
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	s.render(w, "findings.html", pageData{Title: "Findings", Findings: findings})
 }
 
 func (s *Server) handleStats(w http.ResponseWriter, r *http.Request) {

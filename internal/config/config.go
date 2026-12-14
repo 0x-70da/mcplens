@@ -38,6 +38,9 @@ type Config struct {
 	// BudgetMonthlyUSD is the optional monthly spend budget shown in
 	// the dashboard; 0 disables the budget view.
 	BudgetMonthlyUSD float64
+	// DetectMode: log-only (default), redact-in-logs, or block
+	// (block enforcement wired in MVP 7; until then it redacts).
+	DetectMode string
 }
 
 // flatConfig mirrors Config with flat koanf keys for unmarshalling.
@@ -50,6 +53,7 @@ type flatConfig struct {
 	ConfigFile       string  `koanf:"config_file"`
 	RetentionDays    int     `koanf:"retention_days"`
 	BudgetMonthlyUSD float64 `koanf:"budget_monthly_usd"`
+	DetectMode       string  `koanf:"detect_mode"`
 }
 
 // Paths holds the OS-standard directories mcplens uses.
@@ -177,6 +181,7 @@ func load(paths Paths, configFile string, flags *pflag.FlagSet, getenv func(stri
 		ConfigFile:       resolvedFile,
 		RetentionDays:    flat.RetentionDays,
 		BudgetMonthlyUSD: flat.BudgetMonthlyUSD,
+		DetectMode:       flat.DetectMode,
 	}
 	if err := cfg.validate(); err != nil {
 		return Config{}, err
@@ -255,6 +260,11 @@ func (c Config) validate() error {
 	}
 	if c.CacheDir == "" {
 		return errors.New("config: cache_dir must not be empty")
+	}
+	switch c.DetectMode {
+	case "", "log-only", "redact-in-logs", "block":
+	default:
+		return errors.New("config: detect_mode must be log-only, redact-in-logs or block")
 	}
 	if c.BudgetMonthlyUSD < 0 {
 		return errors.New("config: budget_monthly_usd must not be negative")

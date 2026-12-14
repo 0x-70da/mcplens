@@ -402,3 +402,33 @@ func (s *Store) LargestToolResults(ctx context.Context, since time.Time, limit i
 	}
 	return out, nil
 }
+
+// FindingRow is one secret/PII finding.
+type FindingRow struct {
+	ID        int64
+	EventID   int64
+	Time      string
+	RuleID    string
+	Severity  string
+	Preview   string
+	Server    string
+	Method    string
+	Direction string
+}
+
+// ListFindings returns recent findings, newest first.
+func (s *Store) ListFindings(ctx context.Context, limit int) ([]FindingRow, error) {
+	rows, err := s.queries.ListFindings(ctx, int64(limit))
+	if err != nil {
+		return nil, err
+	}
+	out := make([]FindingRow, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, FindingRow{
+			ID: r.ID, EventID: r.EventID, Time: r.Time, RuleID: r.RuleID,
+			Severity: r.Severity, Preview: r.Preview, Server: r.ServerName,
+			Method: r.Method, Direction: r.Direction,
+		})
+	}
+	return out, nil
+}

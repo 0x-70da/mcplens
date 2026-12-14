@@ -295,12 +295,12 @@ Work strictly **one MVP at a time**. Tick checklist items as they are done. An M
 **DoD:** dashboard shows cost per day/model/session; the overhead report works for the fake server and one real server.
 
 ### MVP 6 — Secret and PII detection
-- [ ] Rule engine: regex + entropy, allowlist/stopwords, rule IDs, severity
-- [ ] Rules for common cloud/API keys, private keys, JWTs, connection strings, emails, phone numbers
-- [ ] Scan outbound prompts, tool-call arguments, tool results
-- [ ] Modes: `log-only` (default) → `redact-in-logs` → `block` (wired in MVP 7)
-- [ ] Stored payloads are redacted when redaction is on; findings table (rule, location, masked preview); dashboard "Findings" page
-- [ ] Tests: true/false-positive corpus in `testdata/`, fuzz, benchmark (no noticeable latency)
+- [x] Rule engine: regex + entropy, allowlist/stopwords, rule IDs, severity
+- [x] Rules for common cloud/API keys, private keys, JWTs, connection strings, emails, phone numbers
+- [x] Scan outbound prompts, tool-call arguments, tool results
+- [x] Modes: `log-only` (default) → `redact-in-logs` → `block` (wired in MVP 7)
+- [x] Stored payloads are redacted when redaction is on; findings table (rule, location, masked preview); dashboard "Findings" page
+- [x] Tests: true/false-positive corpus in `testdata/`, fuzz, benchmark (no noticeable latency)
 
 **DoD:** a fake key placed in a prompt is flagged and masked in storage; benchmark within budget.
 

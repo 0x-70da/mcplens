@@ -1,0 +1,11 @@
+{{template "head" .}}
+<h1>Findings <span class="muted">(secrets &amp; PII detected in captured traffic)</span></h1>
+{{if .Findings}}
+<table><thead><tr><th>When</th><th>Severity</th><th>Rule</th><th>Preview (masked)</th><th>Server</th><th>Method</th></tr></thead><tbody>
+{{range .Findings}}<tr><td>{{.Time}}</td><td>{{.Severity}}</td><td class="method">{{.RuleID}}</td><td class="method">{{.Preview}}</td><td>{{.Server}}</td><td class="method">{{.Method}}</td></tr>{{end}}
+</tbody></table>
+{{else}}<p>No findings. Captured traffic is scanned locally for API keys, private keys, JWTs, connection strings, emails, phone numbers and cards.</p>{{end}}
+<p class="muted">Mode is set with <code>detect_mode</code> in config: <code>log-only</code> (default),
+<code>redact-in-logs</code> (stored payloads masked), <code>block</code> (enforcement in MVP 7).
+Previews are always masked; raw values are never stored in findings.</p>
+{{template "foot" .}}

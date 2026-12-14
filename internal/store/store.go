@@ -20,6 +20,7 @@ import (
 	_ "modernc.org/sqlite" // pure-Go SQLite driver, no CGO
 
 	"github.com/0x-70da/mcplens/internal/capture"
+	"github.com/0x-70da/mcplens/internal/detect"
 	"github.com/0x-70da/mcplens/internal/store/sqlcgen"
 )
 
@@ -28,9 +29,14 @@ var migrationsFS embed.FS
 
 // Store is a handle to the mcplens SQLite database.
 type Store struct {
-	db      *sql.DB
-	queries *sqlcgen.Queries
+	db         *sql.DB
+	queries    *sqlcgen.Queries
+	detectMode string
 }
+
+// SetDetectMode sets secret/PII handling: log-only (default),
+// redact-in-logs, or block (redacts until MVP 7 enforcement).
+func (s *Store) SetDetectMode(mode string) { s.detectMode = mode }
 
 // Open opens (creating if needed) the database at path, applies migrations,
 // and enables WAL with a busy timeout for concurrent writer processes.
@@ -166,8 +172,21 @@ func (s *Store) InsertEvents(ctx context.Context, events []capture.Event) error 
 		defer func() { _ = tx.Rollback() }()
 		q := s.queries.WithTx(tx)
 		for _, ev := range events {
-			if err := q.InsertEvent(ctx, eventParams(ev)); err != nil {
+			findings := detect.Scan(ev.Payload)
+			if s.detectMode == "redact-in-logs" || s.detectMode == "block" {
+				ev.Payload = detect.Redact(ev.Payload, findings)
+			}
+			id, err := q.InsertEvent(ctx, eventParams(ev))
+			if err != nil {
 				return err
+			}
+			for _, f := range findings {
+				if err := q.InsertFinding(ctx, sqlcgen.InsertFindingParams{
+					EventID: id, Time: formatTime(ev.Time),
+					RuleID: f.RuleID, Severity: string(f.Severity), Preview: f.Preview,
+				}); err != nil {
+					return err
+				}
 			}
 		}
 		return tx.Commit()

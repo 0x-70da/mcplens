@@ -120,7 +120,7 @@ func (a *app) openRecorder(ctx context.Context, sessionID, name, command, out st
 		pipeline := capture.NewPipeline(1024, sink, onError)
 		return capture.NewRecorder(sessionID, name, pipeline), pipeline.Close, nil
 	}
-	st, err := store.Open(ctx, a.dbPath())
+	st, err := a.openStore(ctx)
 	if err != nil {
 		return nil, nil, err
 	}
