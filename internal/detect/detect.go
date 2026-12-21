@@ -4,6 +4,7 @@
 package detect
 
 import (
+	"encoding/base64"
 	"math"
 	"regexp"
 	"strings"
@@ -63,8 +64,43 @@ var stopwords = []string{
 
 // Scan returns findings in payload, de-overlapped (earliest/highest
 // severity wins).
+var b64Re = regexp.MustCompile(`[A-Za-z0-9+/]{40,}={0,2}`)
+
+// Scan returns findings in payload, including secrets hidden inside
+// base64 blobs (e.g. MCP resource blobs) and UTF-16LE text (Windows
+// files), de-overlapped.
 func Scan(payload []byte) []Finding {
-	text := string(payload)
+	out := scanText(string(payload))
+	// UTF-16LE: strip NUL bytes and rescan.
+	if stripped := stripNULs(payload); len(stripped) < len(payload) {
+		out = append(out, scanText(string(stripped))...)
+	}
+	// Base64 blobs: decode candidates and rescan (recursion depth 1 via
+	// scanText on decoded text, which may itself be UTF-16LE).
+	for _, blob := range b64Re.FindAll(payload, -1) {
+		decoded, err := base64.StdEncoding.DecodeString(string(blob))
+		if err != nil || len(decoded) == 0 {
+			continue
+		}
+		out = append(out, scanText(string(decoded))...)
+		if stripped := stripNULs(decoded); len(stripped) < len(decoded) {
+			out = append(out, scanText(string(stripped))...)
+		}
+	}
+	return dedupe(out)
+}
+
+func stripNULs(b []byte) []byte {
+	out := b[:0:0]
+	for _, c := range b {
+		if c != 0 {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func scanText(text string) []Finding {
 	lower := strings.ToLower(text)
 	var out []Finding
 	for _, r := range rules {
@@ -97,7 +133,7 @@ func Scan(payload []byte) []Finding {
 			})
 		}
 	}
-	return dedupe(out)
+	return out
 }
 
 func dedupe(in []Finding) []Finding {

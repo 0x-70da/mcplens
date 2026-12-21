@@ -121,6 +121,13 @@ func Clients() []Client {
 			},
 		},
 		{
+			Name: "claude-settings",
+			Paths: func(home, _ string) []string {
+				return []string{filepath.Join(home, ".claude", "settings.json")}
+			},
+			Rewrite: rewriteClaudeSettings,
+		},
+		{
 			Name: "claude-desktop",
 			Paths: func(home, _ string) []string {
 				paths := []string{
