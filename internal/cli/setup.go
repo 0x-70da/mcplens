@@ -27,9 +27,12 @@ import (
 
 func newSetupCmd(_ context.Context, a *app) *cobra.Command {
 	var (
-		yes    bool
-		dryRun bool
-		undo   bool
+		yes           bool
+		dryRun        bool
+		undo          bool
+		excludeLLM    bool
+		excludeWrap   bool
+		excludeRemote bool
 	)
 	cmd := &cobra.Command{
 		Use:   "setup [opencode|claude|claude-desktop|cursor|vscode|codex|copilot|t3|all]",
@@ -59,6 +62,7 @@ After setup, run "mcplens up" and use your clients normally.`,
 			if err != nil {
 				return err
 			}
+			reg.ExcludeLLM, reg.ExcludeWrap, reg.ExcludeRemote = excludeLLM, excludeWrap, excludeRemote
 			var clients []setup.Client
 			for _, c := range setup.Clients() {
 				if target == "all" || target == c.Name {
@@ -146,6 +150,9 @@ After setup, run "mcplens up" and use your clients normally.`,
 	flags.BoolVar(&yes, "yes", false, "apply without asking")
 	flags.BoolVar(&dryRun, "dry-run", false, "show changes without writing")
 	flags.BoolVar(&undo, "undo", false, "restore backups")
+	flags.BoolVar(&excludeLLM, "exclude-llm", false, "do not route model providers through the LLM proxy")
+	flags.BoolVar(&excludeWrap, "exclude-wrap", false, "do not wrap local MCP servers")
+	flags.BoolVar(&excludeRemote, "exclude-remote", false, "do not route remote MCP servers via the gateway")
 	return cmd
 }
 
@@ -199,6 +206,9 @@ func newUpCmd(ctx context.Context, a *app) *cobra.Command {
 		openaiUpstream    string
 		anthropicUpstream string
 		permanent         bool
+		excludeLLM        bool
+		excludeWrap       bool
+		excludeRemote     bool
 	)
 	cmd := &cobra.Command{
 		Use:   "up",
@@ -220,7 +230,7 @@ pair with autostart).`,
 				return err
 			}
 			if !permanent {
-				restore, err := a.applySetupAll()
+				restore, err := a.applySetupAll(excludeLLM, excludeWrap, excludeRemote)
 				if err != nil {
 					return err
 				}
@@ -342,11 +352,14 @@ pair with autostart).`,
 	flags.StringVar(&anthropicUpstream, "anthropic-upstream", "https://api.anthropic.com", "Anthropic upstream")
 	flags.BoolVar(&permanent, "permanent", false,
 		"serve only; do not run setup or restore configs on exit")
+	flags.BoolVar(&excludeLLM, "exclude-llm", false, "do not route model providers through the LLM proxy")
+	flags.BoolVar(&excludeWrap, "exclude-wrap", false, "do not wrap local MCP servers")
+	flags.BoolVar(&excludeRemote, "exclude-remote", false, "do not route remote MCP servers via the gateway")
 	return cmd
 }
 
 // applySetupAll rewrites all client configs and returns a restore func.
-func (a *app) applySetupAll() (func(), error) {
+func (a *app) applySetupAll(excludeLLM, excludeWrap, excludeRemote bool) (func(), error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return nil, err
@@ -356,6 +369,7 @@ func (a *app) applySetupAll() (func(), error) {
 	if err != nil {
 		return nil, err
 	}
+	reg.ExcludeLLM, reg.ExcludeWrap, reg.ExcludeRemote = excludeLLM, excludeWrap, excludeRemote
 	for _, c := range setup.Clients() {
 		results, err := setup.Apply(c, home, cwd, reg, false)
 		if err != nil {

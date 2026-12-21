@@ -24,7 +24,14 @@ func RemoteURL(name string) string { return ProxyBase + "/mcp/" + name }
 type Registry struct {
 	Path    string            `json:"-"`
 	Remotes map[string]string `json:"remotes"`
+	// Exclusions for this run (not persisted).
+	ExcludeLLM    bool `json:"-"`
+	ExcludeWrap   bool `json:"-"`
+	ExcludeRemote bool `json:"-"`
 }
+
+// LLMBase is where the LLM proxy listens (mcplens up / llm).
+const LLMBase = "http://127.0.0.1:7779"
 
 // LoadRegistry reads the registry (empty when absent).
 func LoadRegistry(configDir string) (*Registry, error) {
