@@ -17,7 +17,7 @@ import (
 // version is the release version of this build, bumped once per MVP:
 // MVP n ships as v0.n.0 and the final MVP (8) as v1.0.0. Release builds may
 // override it via ldflags; `go install` pseudo-versions are never shown.
-const version = "v1.0.0"
+const version = "v1.1.0"
 
 // BuildInfo carries version metadata injected via ldflags at release time.
 // Empty fields are filled from runtime/debug.ReadBuildInfo when available.

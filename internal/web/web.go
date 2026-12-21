@@ -98,6 +98,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /cost", s.handleCost)
 	mux.HandleFunc("GET /findings", s.handleFindings)
 	mux.HandleFunc("GET /stream", s.handleStream)
+	mux.HandleFunc("POST /sessions/{id}/delete", s.handleDeleteSession)
+	mux.HandleFunc("POST /delete", s.handleDelete)
 	mux.Handle("GET /static/", http.FileServerFS(assets))
 	return s.security(mux)
 }
@@ -169,6 +171,8 @@ type pageData struct {
 	Stats    *store.Stats
 	Cost     *costPage
 	Findings []store.FindingRow
+	Methods  []string
+	Groups   []sessionGroup
 }
 
 func (s *Server) render(w http.ResponseWriter, name string, data pageData) {
@@ -186,12 +190,14 @@ func filterFromRequest(r *http.Request) store.PageFilter {
 	q := r.URL.Query()
 	before, _ := strconv.ParseInt(q.Get("before"), 10, 64)
 	return store.PageFilter{
-		Server:    q.Get("server"),
-		Method:    q.Get("method"),
-		Search:    q.Get("q"),
-		SessionID: q.Get("session"),
-		BeforeID:  before,
-		Limit:     50,
+		Server:      q.Get("server"),
+		Method:      q.Get("method"),
+		Search:      q.Get("q"),
+		SessionID:   q.Get("session"),
+		BeforeID:    before,
+		Limit:       50,
+		HideUnknown: q.Get("unknown") != "1",
+		EndedOnly:   q.Get("failed") == "1",
 	}
 }
 
@@ -207,8 +213,11 @@ func (s *Server) handleTimeline(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, err)
 		return
 	}
+	methods, _ := s.store.ListMethods(r.Context())
+	sessions, _ := s.store.ListSessions(r.Context(), 100)
 	s.render(w, "timeline.html", pageData{
 		Title: "Timeline", Events: events, Servers: servers,
+		Methods: methods, Sessions: sessions,
 		Filter: filter, NextID: nextID(events),
 	})
 }
@@ -245,13 +254,72 @@ func (s *Server) handleEventDetail(w http.ResponseWriter, r *http.Request) {
 	s.render(w, "event.html", pageData{Title: fmt.Sprintf("Event #%d", id), Event: &ev})
 }
 
+type sessionGroup struct {
+	Server   string
+	Command  string
+	Failed   bool
+	Count    int
+	Sessions []store.Session
+	Latest   store.Session
+	Events   int64
+}
+
+func groupSessions(sessions []store.Session) []sessionGroup {
+	var groups []sessionGroup
+	index := map[string]int{}
+	for _, sess := range sessions {
+		failed := sess.EndedAt != nil && sess.EventCount <= 12
+		key := sess.ServerName + "\x00" + sess.Command
+		if i, ok := index[key]; ok && failed && groups[i].Failed {
+			groups[i].Count++
+			groups[i].Sessions = append(groups[i].Sessions, sess)
+			groups[i].Events += sess.EventCount
+			continue
+		}
+		index[key] = len(groups)
+		groups = append(groups, sessionGroup{
+			Server: sess.ServerName, Command: sess.Command, Failed: failed,
+			Count: 1, Sessions: []store.Session{sess}, Latest: sess, Events: sess.EventCount,
+		})
+	}
+	return groups
+}
+
 func (s *Server) handleSessions(w http.ResponseWriter, r *http.Request) {
-	sessions, err := s.store.ListSessions(r.Context(), 100)
+	sessions, err := s.store.ListSessions(r.Context(), 200)
 	if err != nil {
 		s.fail(w, err)
 		return
 	}
-	s.render(w, "sessions.html", pageData{Title: "Sessions", Sessions: sessions})
+	servers, _ := s.store.ListServers(r.Context())
+	s.render(w, "sessions.html", pageData{
+		Title: "Sessions", Sessions: sessions, Servers: servers,
+		Groups: groupSessions(sessions),
+	})
+}
+
+func (s *Server) handleDeleteSession(w http.ResponseWriter, r *http.Request) {
+	if _, err := s.store.DeleteSession(r.Context(), r.PathValue("id")); err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/sessions", http.StatusSeeOther)
+}
+
+func (s *Server) handleDelete(w http.ResponseWriter, r *http.Request) {
+	_ = r.ParseForm()
+	var err error
+	switch {
+	case r.FormValue("all") == "1":
+		_, _, err = s.store.DeleteAll(r.Context())
+	case r.FormValue("server") != "":
+		_, _, err = s.store.DeleteByServer(r.Context(), r.FormValue("server"))
+	}
+	if err != nil {
+		s.fail(w, err)
+		return
+	}
+	http.Redirect(w, r, "/sessions", http.StatusSeeOther)
 }
 
 func (s *Server) handleSessionDetail(w http.ResponseWriter, r *http.Request) {

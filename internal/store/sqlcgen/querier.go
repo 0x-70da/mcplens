@@ -10,6 +10,13 @@ import (
 )
 
 type Querier interface {
+	CountEvents(ctx context.Context) (int64, error)
+	DeleteAllEvents(ctx context.Context) (int64, error)
+	DeleteAllSessions(ctx context.Context) (int64, error)
+	DeleteEventsByServer(ctx context.Context, name string) (int64, error)
+	DeleteEventsBySession(ctx context.Context, sessionID string) (int64, error)
+	DeleteSession(ctx context.Context, id string) (int64, error)
+	DeleteSessionsByServer(ctx context.Context, name string) (int64, error)
 	EndSession(ctx context.Context, arg EndSessionParams) error
 	GetEvent(ctx context.Context, id int64) (GetEventRow, error)
 	GetSession(ctx context.Context, id string) (GetSessionRow, error)
@@ -24,6 +31,7 @@ type Querier interface {
 	ListEventsAfter(ctx context.Context, arg ListEventsAfterParams) ([]ListEventsAfterRow, error)
 	ListEventsPage(ctx context.Context, arg ListEventsPageParams) ([]ListEventsPageRow, error)
 	ListFindings(ctx context.Context, limit int64) ([]ListFindingsRow, error)
+	ListMethods(ctx context.Context) ([]string, error)
 	ListServers(ctx context.Context) ([]string, error)
 	ListSessions(ctx context.Context, limit int64) ([]ListSessionsRow, error)
 	MaxEventID(ctx context.Context) (interface{}, error)

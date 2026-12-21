@@ -10,6 +10,90 @@ import (
 	"database/sql"
 )
 
+const countEvents = `-- name: CountEvents :one
+SELECT COUNT(*) FROM events
+`
+
+func (q *Queries) CountEvents(ctx context.Context) (int64, error) {
+	row := q.db.QueryRowContext(ctx, countEvents)
+	var count int64
+	err := row.Scan(&count)
+	return count, err
+}
+
+const deleteAllEvents = `-- name: DeleteAllEvents :execrows
+DELETE FROM events
+`
+
+func (q *Queries) DeleteAllEvents(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAllEvents)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteAllSessions = `-- name: DeleteAllSessions :execrows
+DELETE FROM sessions
+`
+
+func (q *Queries) DeleteAllSessions(ctx context.Context) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteAllSessions)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteEventsByServer = `-- name: DeleteEventsByServer :execrows
+DELETE FROM events WHERE session_id IN (
+  SELECT sess.id FROM sessions sess JOIN servers s ON s.id = sess.server_id WHERE s.name = ?)
+`
+
+func (q *Queries) DeleteEventsByServer(ctx context.Context, name string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteEventsByServer, name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteEventsBySession = `-- name: DeleteEventsBySession :execrows
+DELETE FROM events WHERE session_id = ?
+`
+
+func (q *Queries) DeleteEventsBySession(ctx context.Context, sessionID string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteEventsBySession, sessionID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteSession = `-- name: DeleteSession :execrows
+DELETE FROM sessions WHERE id = ?
+`
+
+func (q *Queries) DeleteSession(ctx context.Context, id string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteSession, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const deleteSessionsByServer = `-- name: DeleteSessionsByServer :execrows
+DELETE FROM sessions WHERE server_id IN (SELECT id FROM servers WHERE name = ?)
+`
+
+func (q *Queries) DeleteSessionsByServer(ctx context.Context, name string) (int64, error) {
+	result, err := q.db.ExecContext(ctx, deleteSessionsByServer, name)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const endSession = `-- name: EndSession :exec
 UPDATE sessions SET ended_at = ? WHERE id = ?
 `
@@ -557,6 +641,8 @@ WHERE (CAST(? AS INTEGER) = 0 OR e.id < CAST(? AS INTEGER))
   AND (CAST(? AS TEXT) = '' OR e.session_id = CAST(? AS TEXT))
   AND (CAST(? AS TEXT) = '' OR e.payload LIKE '%' || CAST(? AS TEXT) || '%'
        OR e.method LIKE '%' || CAST(? AS TEXT) || '%')
+  AND (CAST(? AS INTEGER) = 0 OR e.kind != 'unknown')
+  AND (CAST(? AS INTEGER) = 0 OR sess.ended_at IS NOT NULL)
 ORDER BY e.id DESC
 LIMIT ?
 `
@@ -573,6 +659,8 @@ type ListEventsPageParams struct {
 	Column9  string
 	Column10 string
 	Column11 string
+	Column12 int64
+	Column13 int64
 	Limit    int64
 }
 
@@ -608,6 +696,8 @@ func (q *Queries) ListEventsPage(ctx context.Context, arg ListEventsPageParams) 
 		arg.Column9,
 		arg.Column10,
 		arg.Column11,
+		arg.Column12,
+		arg.Column13,
 		arg.Limit,
 	)
 	if err != nil {
@@ -694,6 +784,33 @@ func (q *Queries) ListFindings(ctx context.Context, limit int64) ([]ListFindings
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listMethods = `-- name: ListMethods :many
+SELECT DISTINCT method FROM events WHERE method != '' ORDER BY method
+`
+
+func (q *Queries) ListMethods(ctx context.Context) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listMethods)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var method string
+		if err := rows.Scan(&method); err != nil {
+			return nil, err
+		}
+		items = append(items, method)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
