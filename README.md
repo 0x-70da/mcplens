@@ -10,7 +10,7 @@ in a local dashboard, warns about leaks, and can enforce rules.
 Captured traffic contains secrets and private data, so it **stays local**:
 no telemetry, and no network calls except the proxied traffic itself.
 
-> Status: **v1.1.0**. `mcplens up` wires your MCP clients temporarily, runs the
+> Status: **v1.2.0**. `mcplens up` wires your MCP clients temporarily, runs the
 > dashboard, MCP gateway and LLM proxy in one process, and
 > `wrap`/`proxy`/`llm` record traffic into a shared local SQLite
 > history with token/cost reporting, secret/PII findings and policy enforcement. See

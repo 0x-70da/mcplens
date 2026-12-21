@@ -23,7 +23,7 @@ func rewriteOpenCode(content []byte, reg *Registry) ([]byte, []Change, []string,
 	}
 	mcp, _ := root["mcp"].(map[string]any)
 	if mcp == nil {
-		return content, nil, []string{"no mcp section"}, nil
+		mcp = map[string]any{}
 	}
 	servers := mcp
 	if nested, ok := mcp["servers"].(map[string]any); ok {
@@ -39,6 +39,10 @@ func rewriteOpenCode(content []byte, reg *Registry) ([]byte, []Change, []string,
 		}
 		switch entry["type"] {
 		case "local":
+			if reg.ExcludeWrap {
+				skipped = append(skipped, name+": wrap excluded")
+				continue
+			}
 			argv := stringSlice(entry["command"])
 			if len(argv) == 0 || isWrapped(argv) {
 				skipped = append(skipped, name+": already wrapped or no command")
@@ -47,6 +51,10 @@ func rewriteOpenCode(content []byte, reg *Registry) ([]byte, []Change, []string,
 			entry["command"] = wrapArgv(name, argv)
 			changes = append(changes, Change{name, "wrap", strings.Join(argv, " ")})
 		case "remote":
+			if reg.ExcludeRemote {
+				skipped = append(skipped, name+": remote excluded")
+				continue
+			}
 			url, _ := entry["url"].(string)
 			if IsOAuthRemote(entry, url) {
 				skipped = append(skipped, name+": OAuth remote server (auth discovery breaks via gateway) — left as is")
@@ -63,11 +71,51 @@ func rewriteOpenCode(content []byte, reg *Registry) ([]byte, []Change, []string,
 			skipped = append(skipped, name+": unknown type")
 		}
 	}
+	if !reg.ExcludeLLM {
+		lc, ls := rewriteOpenCodeProviders(root)
+		changes = append(changes, lc...)
+		skipped = append(skipped, ls...)
+	}
 	if len(changes) == 0 {
 		return content, changes, skipped, nil
 	}
 	out, err := marshalJSON(root)
 	return out, changes, skipped, err
+}
+
+// rewriteOpenCodeProviders routes known providers (anthropic/openai)
+// through the mcplens LLM proxy by setting options.baseURL, only when the
+// provider entry exists and has no baseURL yet (never overrides a custom
+// endpoint, never touches API keys).
+func rewriteOpenCodeProviders(root map[string]any) ([]Change, []string) {
+	providers, _ := root["provider"].(map[string]any)
+	if providers == nil {
+		return nil, []string{"llm: no provider section (model routing left as is)"}
+	}
+	var changes []Change
+	var skipped []string
+	for _, name := range []string{"anthropic", "openai"} {
+		entry, ok := providers[name].(map[string]any)
+		if !ok {
+			continue
+		}
+		options, _ := entry["options"].(map[string]any)
+		if options == nil {
+			options = map[string]any{}
+			entry["options"] = options
+		}
+		if existing, _ := options["baseURL"].(string); existing != "" {
+			if strings.HasPrefix(existing, LLMBase) {
+				skipped = append(skipped, "llm "+name+": already via mcplens")
+			} else {
+				skipped = append(skipped, "llm "+name+": custom baseURL left as is")
+			}
+			continue
+		}
+		options["baseURL"] = LLMBase + "/v1"
+		changes = append(changes, Change{name, "llm", "baseURL -> " + LLMBase + "/v1"})
+	}
+	return changes, skipped
 }
 
 // rewriteJSONServers handles mcpServers/servers maps where a local server
@@ -90,6 +138,10 @@ func rewriteJSONServers(content []byte, reg *Registry, key string, _ jsonStyle) 
 			continue
 		}
 		if url, _ := entry["url"].(string); url != "" {
+			if reg.ExcludeRemote {
+				skipped = append(skipped, name+": remote excluded")
+				continue
+			}
 			if IsOAuthRemote(entry, url) {
 				skipped = append(skipped, name+": OAuth remote server (auth discovery breaks via gateway) — left as is")
 				continue
@@ -104,6 +156,10 @@ func rewriteJSONServers(content []byte, reg *Registry, key string, _ jsonStyle) 
 				entry["type"] = "http"
 			}
 			changes = append(changes, Change{name, "remote", url + " -> " + RemoteURL(name)})
+			continue
+		}
+		if reg.ExcludeWrap {
+			skipped = append(skipped, name+": wrap excluded")
 			continue
 		}
 		command, _ := entry["command"].(string)
