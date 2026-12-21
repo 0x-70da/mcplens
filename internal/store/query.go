@@ -269,12 +269,14 @@ func (s *Store) Purge(ctx context.Context, before time.Time) (events, sessions i
 // PageFilter extends EventFilter for dashboard/TUI browsing: substring
 // search and cursor pagination (BeforeID = last id of previous page).
 type PageFilter struct {
-	Server    string
-	Method    string
-	SessionID string
-	Search    string
-	BeforeID  int64
-	Limit     int
+	Server      string
+	Method      string
+	SessionID   string
+	Search      string
+	BeforeID    int64
+	Limit       int
+	HideUnknown bool
+	EndedOnly   bool
 }
 
 // ListEventsPage returns one page of matching events, newest first.
@@ -289,6 +291,7 @@ func (s *Store) ListEventsPage(ctx context.Context, f PageFilter) ([]StoredEvent
 		Column5: f.Method, Column6: f.Method,
 		Column7: f.SessionID, Column8: f.SessionID,
 		Column9: f.Search, Column10: f.Search, Column11: f.Search,
+		Column12: boolInt(f.HideUnknown), Column13: boolInt(f.EndedOnly),
 		Limit: int64(limit),
 	})
 	if err != nil {
@@ -451,4 +454,46 @@ func (s *Store) ToolCalls(ctx context.Context, since time.Time) ([]ToolCallRow, 
 		out = append(out, ToolCallRow{r.Time, r.ServerName, []byte(r.Payload)})
 	}
 	return out, nil
+}
+
+func boolInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// ListMethods returns distinct recorded methods.
+func (s *Store) ListMethods(ctx context.Context) ([]string, error) {
+	return s.queries.ListMethods(ctx)
+}
+
+// DeleteSession removes one session and its events/findings.
+func (s *Store) DeleteSession(ctx context.Context, id string) (events int64, err error) {
+	events, err = s.queries.DeleteEventsBySession(ctx, id)
+	if err != nil {
+		return 0, err
+	}
+	_, err = s.queries.DeleteSession(ctx, id)
+	return events, err
+}
+
+// DeleteByServer removes all sessions/events for one server.
+func (s *Store) DeleteByServer(ctx context.Context, name string) (events, sessions int64, err error) {
+	events, err = s.queries.DeleteEventsByServer(ctx, name)
+	if err != nil {
+		return 0, 0, err
+	}
+	sessions, err = s.queries.DeleteSessionsByServer(ctx, name)
+	return events, sessions, err
+}
+
+// DeleteAll removes every session/event/finding.
+func (s *Store) DeleteAll(ctx context.Context) (events, sessions int64, err error) {
+	events, err = s.queries.DeleteAllEvents(ctx)
+	if err != nil {
+		return 0, 0, err
+	}
+	sessions, err = s.queries.DeleteAllSessions(ctx)
+	return events, sessions, err
 }

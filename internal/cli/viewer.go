@@ -271,43 +271,62 @@ func newPurgeCmd(ctx context.Context, a *app) *cobra.Command {
 	var (
 		olderThan string
 		yes       bool
+		session   string
+		server    string
+		all       bool
 	)
 	cmd := &cobra.Command{
-		Use:   "purge [--older-than 30d] [--yes]",
-		Short: "Delete captured events older than a cutoff",
+		Use:   "purge [--older-than 30d | --session <id> | --server <name> | --all] [--yes]",
+		Short: "Delete captured history (by age, session, server, or all)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			before, err := parseSince(olderThan)
-			if err != nil {
-				return err
+			modes := 0
+			for _, set := range []bool{olderThan != "", session != "", server != "", all} {
+				if set {
+					modes++
+				}
 			}
-			if before.IsZero() {
-				return errors.New("purge requires --older-than (e.g. 30d)")
+			if modes != 1 {
+				return errors.New("purge requires exactly one of --older-than, --session, --server, --all")
 			}
 			if !yes {
-				if _, err := fmt.Fprintf(cmd.OutOrStdout(),
-					"Delete events older than %s? Re-run with --yes to confirm.\n",
-					before.Format("2006-01-02 15:04:05")); err != nil {
-					return err
-				}
-				return nil
+				_, err := fmt.Fprintln(cmd.OutOrStdout(), "Re-run with --yes to confirm deletion.")
+				return err
 			}
 			st, err := a.openStore(ctx)
 			if err != nil {
 				return err
 			}
 			defer func() { _ = st.Close() }()
-			events, sessions, err := st.Purge(ctx, before)
+			var events, sessions int64
+			switch {
+			case all:
+				events, sessions, err = st.DeleteAll(ctx)
+			case session != "":
+				events, err = st.DeleteSession(ctx, session)
+				sessions = 1
+			case server != "":
+				events, sessions, err = st.DeleteByServer(ctx, server)
+			default:
+				var before time.Time
+				before, err = parseSince(olderThan)
+				if err == nil {
+					events, sessions, err = st.Purge(ctx, before)
+				}
+			}
 			if err != nil {
 				return err
 			}
 			_, err = fmt.Fprintf(cmd.OutOrStdout(),
-				"purged %d events and %d empty sessions\n", events, sessions)
+				"purged %d events and %d sessions\n", events, sessions)
 			return err
 		},
 	}
 	flags := cmd.Flags()
 	flags.StringVar(&olderThan, "older-than", "", "delete events older than this (e.g. 30d, 720h)")
+	flags.StringVar(&session, "session", "", "delete one session by id")
+	flags.StringVar(&server, "server", "", "delete all history for one server")
+	flags.BoolVar(&all, "all", false, "delete all captured history")
 	flags.BoolVar(&yes, "yes", false, "confirm deletion")
 	return cmd
 }

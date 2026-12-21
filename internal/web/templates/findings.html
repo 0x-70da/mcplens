@@ -1,5 +1,8 @@
 {{template "head" .}}
 <h1>Findings <span class="muted">(secrets &amp; PII detected in captured traffic)</span></h1>
+<p class="muted">Only traffic that passes through mcplens is scanned (MCP
+servers and the LLM proxy). Your agent's built-in tools (e.g. its own file
+reader) do not pass through mcplens and cannot be scanned.</p>
 {{if .Findings}}
 <table><thead><tr><th>When</th><th>Severity</th><th>Rule</th><th>Preview (masked)</th><th>Server</th><th>Method</th></tr></thead><tbody>
 {{range .Findings}}<tr><td>{{.Time}}</td><td>{{.Severity}}</td><td class="method">{{.RuleID}}</td><td class="method">{{.Preview}}</td><td>{{.Server}}</td><td class="method">{{.Method}}</td></tr>{{end}}

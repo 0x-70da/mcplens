@@ -1,15 +1,25 @@
 {{template "head" .}}
 <h1>Sessions</h1>
+<p class="muted">One session = one run of one MCP server (or proxy). Repeated failed
+attempts of the same server are grouped. Active sessions are still running.</p>
+<form method="post" action="/delete" onsubmit="return confirm('Delete matching history?')">
+  <label>Delete by server
+    <select name="server"><option value="">choose…</option>
+    {{range .Servers}}<option value="{{.}}">{{.}}</option>{{end}}</select>
+  </label>
+  <button type="submit">Delete server history</button>
+  <button type="submit" name="all" value="1" onclick="return confirm('Delete ALL history?')">Delete all</button>
+</form>
 <table>
-<thead><tr><th>Session</th><th>Server</th><th>Started</th><th>Ended</th><th>Events</th><th>Command</th></tr></thead>
+<thead><tr><th>Server</th><th>Status</th><th>Started</th><th>Events</th><th>Command</th><th></th></tr></thead>
 <tbody>
-{{range .Sessions}}<tr>
-  <td><a href="/sessions/{{.ID}}">{{.ID}}</a></td>
-  <td>{{.ServerName}}</td>
-  <td class="nowrap">{{timeFmt .StartedAt}}</td>
-  <td class="nowrap">{{if .EndedAt}}{{timeFmt .EndedAt}}{{else}}running{{end}}</td>
-  <td>{{.EventCount}}</td>
+{{range .Groups}}<tr>
+  <td>{{.Server}}{{if gt .Count 1}} <span class="muted">({{.Count}} failed attempts)</span>{{end}}</td>
+  <td>{{if .Latest.EndedAt}}{{if .Failed}}failed/ended{{else}}ended{{end}}{{else}}active{{end}}</td>
+  <td class="nowrap"><a href="/sessions/{{.Latest.ID}}">{{timeFmt .Latest.StartedAt}}</a></td>
+  <td>{{.Events}}</td>
   <td class="method">{{.Command}}</td>
+  <td><form method="post" action="/sessions/{{.Latest.ID}}/delete" onsubmit="return confirm('Delete this session?')"><button type="submit">Delete</button></form></td>
 </tr>{{end}}
 </tbody>
 </table>

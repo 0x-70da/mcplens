@@ -113,6 +113,8 @@ WHERE (CAST(? AS INTEGER) = 0 OR e.id < CAST(? AS INTEGER))
   AND (CAST(? AS TEXT) = '' OR e.session_id = CAST(? AS TEXT))
   AND (CAST(? AS TEXT) = '' OR e.payload LIKE '%' || CAST(? AS TEXT) || '%'
        OR e.method LIKE '%' || CAST(? AS TEXT) || '%')
+  AND (CAST(? AS INTEGER) = 0 OR e.kind != 'unknown')
+  AND (CAST(? AS INTEGER) = 0 OR sess.ended_at IS NOT NULL)
 ORDER BY e.id DESC
 LIMIT ?;
 
@@ -186,3 +188,28 @@ JOIN sessions ses ON ses.id = e.session_id
 JOIN servers s ON s.id = ses.server_id
 WHERE s.name = ? AND e.method = 'tools/list' AND e.direction = 's2c'
 ORDER BY e.id DESC LIMIT 1;
+
+-- name: ListMethods :many
+SELECT DISTINCT method FROM events WHERE method != '' ORDER BY method;
+
+-- name: DeleteSession :execrows
+DELETE FROM sessions WHERE id = ?;
+
+-- name: DeleteSessionsByServer :execrows
+DELETE FROM sessions WHERE server_id IN (SELECT id FROM servers WHERE name = ?);
+
+-- name: DeleteAllSessions :execrows
+DELETE FROM sessions;
+
+-- name: CountEvents :one
+SELECT COUNT(*) FROM events;
+
+-- name: DeleteEventsBySession :execrows
+DELETE FROM events WHERE session_id = ?;
+
+-- name: DeleteEventsByServer :execrows
+DELETE FROM events WHERE session_id IN (
+  SELECT sess.id FROM sessions sess JOIN servers s ON s.id = sess.server_id WHERE s.name = ?);
+
+-- name: DeleteAllEvents :execrows
+DELETE FROM events;
