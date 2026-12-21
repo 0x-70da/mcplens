@@ -33,7 +33,7 @@ Local servers are wrapped automatically; remote servers point at
 API keys stay in the client; mcplens never reads or stores them. For
 T3 Code, `mcplens setup t3` prints the entries to add once in
 Settings -> Tools -> MCP gateway (shared by all T3 providers/agents).
-Individual clients: `mcplens setup opencode|claude|codex|copilot`.
+Individual clients: `mcplens setup opencode|claude|claude-desktop|cursor|vscode|codex|copilot|antigravity|t3`.
 
 In permanent mode remote servers reach mcplens at 127.0.0.1:7778, so
 `mcplens up --permanent` (or autostart) must be running or those servers
@@ -183,7 +183,7 @@ mcplens version
 
 Then: `mcplens up` (temporary, restores configs on Ctrl+C) or
 `mcplens init` + `mcplens autostart` (permanent). Supported clients:
-OpenCode, Claude Code, Claude Desktop, Cursor, VS Code, Codex,
+OpenCode, Claude Code, Claude Desktop, Cursor, VS Code, Codex, Antigravity,
 Copilot, and T3 Code (via `mcplens setup t3`).
 
 Docs: [security model](docs/security.md) · [FAQ](docs/faq.md) ·

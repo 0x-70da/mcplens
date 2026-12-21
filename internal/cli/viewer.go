@@ -190,19 +190,27 @@ func newSessionsCmd(ctx context.Context, a *app) *cobra.Command {
 
 func newShowCmd(ctx context.Context, a *app) *cobra.Command {
 	return &cobra.Command{
-		Use:   "show <event-id>",
-		Short: "Show one captured event with its full payload",
+		Use:   "show <event-id|session-id>",
+		Short: "Show one captured event (full payload) or a session summary",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			id, err := strconv.ParseInt(args[0], 10, 64)
-			if err != nil {
-				return fmt.Errorf("invalid event id %q", args[0])
-			}
 			st, err := a.openStore(ctx)
 			if err != nil {
 				return err
 			}
 			defer func() { _ = st.Close() }()
+			id, perr := strconv.ParseInt(args[0], 10, 64)
+			if perr != nil {
+				sess, err := st.GetSession(ctx, args[0])
+				if err != nil {
+					return fmt.Errorf("invalid event or session id %q", args[0])
+				}
+				_, err = fmt.Fprintf(cmd.OutOrStdout(),
+					"session %s\nserver: %s\nstarted: %s\nevents: %d\ncommand: %s\n",
+					sess.ID, sess.ServerName, sess.StartedAt.Format("2006-01-02 15:04:05"),
+					sess.EventCount, sess.Command)
+				return err
+			}
 			ev, err := st.GetEvent(ctx, id)
 			if err != nil {
 				return err
