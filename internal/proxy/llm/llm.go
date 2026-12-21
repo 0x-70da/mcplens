@@ -25,9 +25,11 @@ import (
 type Options struct {
 	OpenAIUpstream    *url.URL
 	AnthropicUpstream *url.URL
-	SessionID         string
-	Pipeline          *capture.Pipeline
-	Logger            *slog.Logger
+	// ZenUpstream serves OpenCode Zen (big-pickle etc.) under /zen/.
+	ZenUpstream *url.URL
+	SessionID   string
+	Pipeline    *capture.Pipeline
+	Logger      *slog.Logger
 }
 
 type ctxKey struct{}
@@ -46,6 +48,7 @@ type Server struct {
 	opts      Options
 	openai    *httpx.Proxy
 	anthropic *httpx.Proxy
+	zen       *httpx.Proxy
 }
 
 // New creates the LLM proxy handler.
@@ -53,11 +56,22 @@ func New(opts Options) *Server {
 	s := &Server{opts: opts}
 	s.openai = s.makeProxy(opts.OpenAIUpstream, "openai")
 	s.anthropic = s.makeProxy(opts.AnthropicUpstream, "anthropic")
+	zen := opts.ZenUpstream
+	if zen == nil {
+		zen, _ = url.Parse("https://opencode.ai/zen")
+	}
+	s.zen = s.makeProxy(zen, "opencode-zen")
 	return s
 }
 
 // ServeHTTP implements http.Handler.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if strings.HasPrefix(r.URL.Path, "/zen/") {
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = strings.TrimPrefix(r.URL.Path, "/zen")
+		s.zen.ServeHTTP(w, r2)
+		return
+	}
 	if strings.HasPrefix(r.URL.Path, "/v1/messages") {
 		s.anthropic.ServeHTTP(w, r)
 		return

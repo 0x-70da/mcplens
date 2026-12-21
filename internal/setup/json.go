@@ -90,11 +90,18 @@ func rewriteOpenCode(content []byte, reg *Registry) ([]byte, []Change, []string,
 func rewriteOpenCodeProviders(root map[string]any) ([]Change, []string) {
 	providers, _ := root["provider"].(map[string]any)
 	if providers == nil {
-		return nil, []string{"llm: no provider section (model routing left as is)"}
+		// No provider section: if the configured model is an OpenCode
+		// Zen model (e.g. opencode/big-pickle), create just that entry.
+		if model, _ := root["model"].(string); strings.HasPrefix(model, "opencode/") {
+			providers = map[string]any{"opencode": map[string]any{}}
+			root["provider"] = providers
+		} else {
+			return nil, []string{"llm: no provider section and no opencode/* model (model routing left as is; set provider baseURL manually)"}
+		}
 	}
 	var changes []Change
 	var skipped []string
-	for _, name := range []string{"anthropic", "openai"} {
+	for _, name := range []string{"anthropic", "openai", "opencode"} {
 		entry, ok := providers[name].(map[string]any)
 		if !ok {
 			continue
@@ -112,8 +119,12 @@ func rewriteOpenCodeProviders(root map[string]any) ([]Change, []string) {
 			}
 			continue
 		}
-		options["baseURL"] = LLMBase + "/v1"
-		changes = append(changes, Change{name, "llm", "baseURL -> " + LLMBase + "/v1"})
+		target := LLMBase + "/v1"
+		if name == "opencode" {
+			target = LLMBase + "/zen/v1"
+		}
+		options["baseURL"] = target
+		changes = append(changes, Change{name, "llm", "baseURL -> " + target})
 	}
 	return changes, skipped
 }
