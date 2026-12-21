@@ -27,9 +27,11 @@ type Options struct {
 	AnthropicUpstream *url.URL
 	// ZenUpstream serves OpenCode Zen (big-pickle etc.) under /zen/.
 	ZenUpstream *url.URL
-	SessionID   string
-	Pipeline    *capture.Pipeline
-	Logger      *slog.Logger
+	// OpenRouterUpstream serves OpenRouter under /openrouter/.
+	OpenRouterUpstream *url.URL
+	SessionID          string
+	Pipeline           *capture.Pipeline
+	Logger             *slog.Logger
 }
 
 type ctxKey struct{}
@@ -45,10 +47,11 @@ type exchange struct {
 // (/v1/chat/completions, /v1/responses, ...) to the OpenAI-compatible
 // upstream.
 type Server struct {
-	opts      Options
-	openai    *httpx.Proxy
-	anthropic *httpx.Proxy
-	zen       *httpx.Proxy
+	opts       Options
+	openai     *httpx.Proxy
+	anthropic  *httpx.Proxy
+	zen        *httpx.Proxy
+	openrouter *httpx.Proxy
 }
 
 // New creates the LLM proxy handler.
@@ -61,6 +64,11 @@ func New(opts Options) *Server {
 		zen, _ = url.Parse("https://opencode.ai/zen")
 	}
 	s.zen = s.makeProxy(zen, "opencode-zen")
+	or := opts.OpenRouterUpstream
+	if or == nil {
+		or, _ = url.Parse("https://openrouter.ai/api")
+	}
+	s.openrouter = s.makeProxy(or, "openrouter")
 	return s
 }
 
@@ -70,6 +78,12 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		r2 := r.Clone(r.Context())
 		r2.URL.Path = strings.TrimPrefix(r.URL.Path, "/zen")
 		s.zen.ServeHTTP(w, r2)
+		return
+	}
+	if strings.HasPrefix(r.URL.Path, "/openrouter/") {
+		r2 := r.Clone(r.Context())
+		r2.URL.Path = strings.TrimPrefix(r.URL.Path, "/openrouter")
+		s.openrouter.ServeHTTP(w, r2)
 		return
 	}
 	if strings.HasPrefix(r.URL.Path, "/v1/messages") {

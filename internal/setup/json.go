@@ -101,7 +101,7 @@ func rewriteOpenCodeProviders(root map[string]any) ([]Change, []string) {
 	}
 	var changes []Change
 	var skipped []string
-	for _, name := range []string{"anthropic", "openai", "opencode"} {
+	for _, name := range []string{"anthropic", "openai", "opencode", "openrouter"} {
 		entry, ok := providers[name].(map[string]any)
 		if !ok {
 			continue
@@ -122,6 +122,9 @@ func rewriteOpenCodeProviders(root map[string]any) ([]Change, []string) {
 		target := LLMBase + "/v1"
 		if name == "opencode" {
 			target = LLMBase + "/zen/v1"
+		}
+		if name == "openrouter" {
+			target = LLMBase + "/openrouter/v1"
 		}
 		options["baseURL"] = target
 		changes = append(changes, Change{name, "llm", "baseURL -> " + target})
@@ -237,4 +240,28 @@ func stringSlice(v any) []string {
 		}
 	}
 	return out
+}
+
+// rewriteClaudeSettings routes Claude Code model traffic via the LLM
+// proxy by setting env.ANTHROPIC_BASE_URL in ~/.claude/settings.json,
+// only when absent (never overrides a custom endpoint).
+func rewriteClaudeSettings(content []byte, reg *Registry) ([]byte, []Change, []string, error) {
+	if reg.ExcludeLLM {
+		return content, nil, []string{"llm excluded"}, nil
+	}
+	root, err := parseJSONObject(content)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	env, _ := root["env"].(map[string]any)
+	if env == nil {
+		env = map[string]any{}
+		root["env"] = env
+	}
+	if existing, _ := env["ANTHROPIC_BASE_URL"].(string); existing != "" {
+		return content, nil, []string{"llm claude: ANTHROPIC_BASE_URL already set, left as is"}, nil
+	}
+	env["ANTHROPIC_BASE_URL"] = LLMBase
+	out, err := marshalJSON(root)
+	return out, []Change{{"claude", "llm", "ANTHROPIC_BASE_URL -> " + LLMBase}}, nil, err
 }
