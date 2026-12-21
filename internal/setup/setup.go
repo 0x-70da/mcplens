@@ -168,6 +168,19 @@ func Clients() []Client {
 			},
 		},
 		{
+			Name: "antigravity",
+			Paths: func(home, cwd string) []string {
+				return []string{
+					filepath.Join(cwd, ".agents", "mcp_config.json"),
+					filepath.Join(home, ".gemini", "config", "mcp_config.json"),
+				}
+			},
+			All: true,
+			Rewrite: func(content []byte, reg *Registry) ([]byte, []Change, []string, error) {
+				return rewriteJSONServers(content, reg, "mcpServers", jsonStyleClaude)
+			},
+		},
+		{
 			Name: "codex",
 			Paths: func(home, cwd string) []string {
 				return []string{

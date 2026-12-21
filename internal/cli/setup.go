@@ -35,7 +35,7 @@ func newSetupCmd(_ context.Context, a *app) *cobra.Command {
 		excludeRemote bool
 	)
 	cmd := &cobra.Command{
-		Use:   "setup [opencode|claude|claude-desktop|cursor|vscode|codex|copilot|t3|all]",
+		Use:   "setup [opencode|claude|claude-desktop|cursor|vscode|codex|copilot|antigravity|t3|all]",
 		Short: "Wire your MCP clients through mcplens automatically",
 		Long: `setup finds a client's MCP configuration and rewrites it so traffic
 flows through mcplens: local servers get wrapped, remote servers point
@@ -70,7 +70,7 @@ After setup, run "mcplens up" and use your clients normally.`,
 				}
 			}
 			if len(clients) == 0 {
-				return fmt.Errorf("unknown client %q (opencode, claude, claude-desktop, cursor, vscode, codex, copilot, t3, all)", target)
+				return fmt.Errorf("unknown client %q (opencode, claude, claude-desktop, cursor, vscode, codex, copilot, antigravity, t3, all)", target)
 			}
 			if undo {
 				for _, c := range clients {

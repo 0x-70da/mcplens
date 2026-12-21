@@ -137,7 +137,11 @@ func rewriteJSONServers(content []byte, reg *Registry, key string, _ jsonStyle) 
 			skipped = append(skipped, name+": not an object")
 			continue
 		}
-		if url, _ := entry["url"].(string); url != "" {
+		urlKey := "url"
+		if _, ok := entry["serverUrl"]; ok {
+			urlKey = "serverUrl"
+		}
+		if url, _ := entry[urlKey].(string); url != "" {
 			if reg.ExcludeRemote {
 				skipped = append(skipped, name+": remote excluded")
 				continue
@@ -151,7 +155,7 @@ func rewriteJSONServers(content []byte, reg *Registry, key string, _ jsonStyle) 
 				continue
 			}
 			reg.Remotes[name] = url
-			entry["url"] = RemoteURL(name)
+			entry[urlKey] = RemoteURL(name)
 			if _, hasType := entry["type"]; !hasType {
 				entry["type"] = "http"
 			}
